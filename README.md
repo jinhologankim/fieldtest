@@ -50,7 +50,7 @@ curl -fsSL https://raw.githubusercontent.com/immensus-team/fieldtest/main/setup/
 AWS가 아닌 Ubuntu 24.04 서버라면:
 
 ```bash
-sudo git clone https://github.com/immensus-team/fieldtest.git /srv/fieldtest/code
+sudo git clone https://github.com/jinhologankim/fieldtest.git /srv/fieldtest/code
 sudo git -C /srv/fieldtest/code checkout --detach "$(git -C /srv/fieldtest/code tag -l 'v*' --sort=-v:refname | head -1)"
 sudo bash /srv/fieldtest/code/setup/install.sh base --name <설치 이름>
 ```
@@ -59,7 +59,7 @@ sudo bash /srv/fieldtest/code/setup/install.sh base --name <설치 이름>
 바꿀 수 있는 코드를 실행하게 된다. install.sh도 멈춘다). 관리자 계정에서 새로 clone해 그 사본으로 실행한다:
 
 ```bash
-git clone https://github.com/immensus-team/fieldtest.git ~/fieldtest-install
+(umask 022 && git clone https://github.com/jinhologankim/fieldtest.git ~/fieldtest-install)
 sudo bash ~/fieldtest-install/setup/install.sh base --name <설치 이름>
 rm -rf ~/fieldtest-install
 ```

@@ -60,7 +60,7 @@ trusted_path "$0" || {
   cat >&2 <<MSG
 $0 또는 그 상위 폴더를 root(또는 sudo를 부른 계정)가 아닌 계정이 바꿀 수 있다. root로 실행하지 않는다.
 $TOOL은 첫 설치 뒤 사람 계정($HUMAN) 소유다. 관리자 계정에서 새로 clone해 거기서 실행한다:
-  git clone https://github.com/jinhologankim/fieldtest.git ~/fieldtest-install
+  (umask 022 && git clone https://github.com/jinhologankim/fieldtest.git ~/fieldtest-install)
   sudo bash ~/fieldtest-install/setup/install.sh base --name $NAME --human $HUMAN
   rm -rf ~/fieldtest-install
 MSG
