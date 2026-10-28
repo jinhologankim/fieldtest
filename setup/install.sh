@@ -40,6 +40,34 @@ PLAYWRIGHT_VERSION=1.63.0
 MCP_PLAYWRIGHT_VERSION=1.64.0-alpha-1790635538000
 
 step() { printf '\n== %s\n' "$*"; }
+
+# Root runs this file, so it and every folder above it must belong to root (or the admin who called
+# sudo) and be writable by no one else (#2). $TOOL is the human's after the first run: a re-run comes
+# from a fresh clone. Sticky folders (/tmp) are fine: others cannot rename what they don't own there.
+trusted_path() {
+  local p uid mode
+  p=$(realpath -e "$1") || return 1
+  [ -f "$p" ] || return 1
+  while :; do
+    read -r uid mode < <(stat -c '%u %a' "$p")
+    [ "$uid" = 0 ] || [ "$uid" = "${SUDO_UID:-0}" ] || return 1
+    (( (8#$mode & 8#022) == 0 )) || { [ -d "$p" ] && (( 8#$mode & 8#1000 )); } || return 1
+    [ "$p" = / ] && return 0
+    p=$(dirname "$p")
+  done
+}
+trusted_path "$0" || {
+  cat >&2 <<MSG
+$0 또는 그 상위 폴더를 root(또는 sudo를 부른 계정)가 아닌 계정이 바꿀 수 있다. root로 실행하지 않는다.
+$TOOL은 첫 설치 뒤 사람 계정($HUMAN) 소유다. 관리자 계정에서 새로 clone해 거기서 실행한다:
+  git clone https://github.com/jinhologankim/fieldtest.git ~/fieldtest-install
+  sudo bash ~/fieldtest-install/setup/install.sh base --name $NAME --human $HUMAN
+  rm -rf ~/fieldtest-install
+MSG
+  exit 1
+}
+# Nothing below needs the working folder, and npm and npx would read a project's .npmrc from it.
+cd /
 [ -d "$TOOL/.git" ] || { echo "$TOOL에 fieldtest 저장소가 없다. git clone https://github.com/jinhologankim/fieldtest $TOOL 뒤 다시 실행한다." >&2; exit 1; }
 
 OS=$(. /etc/os-release && echo "$ID")
@@ -123,17 +151,31 @@ jq -n --arg name "$NAME" --arg human "$HUMAN" --arg agent "$AGENT" --arg code "$
   '{name: $name, human: $human, agent: $agent, code: $code, data: $data, runtime: $runtime, mirror: $mirror, approved: $approved, clone: $clone, webPort: 4310}' \
   > /etc/fieldtest/install.json
 
-step "디렉터리: 코드·승인(사람 소유), 데이터(에이전트 소유)"
-chown -R "$HUMAN":"$GROUP" "$TOOL"
-chmod -R go-w "$TOOL"
-chown "$HUMAN":"$GROUP" "$ROOT"
+step "디렉터리: $ROOT·런타임(root), 코드·승인·미러(사람), 데이터(에이전트)"
+# $ROOT first. An older install gave it to the human, who could rename anything in it; once it is root's
+# the names below are fixed, so the checks after this can't be raced (#2).
+chown root:root "$ROOT"
 chmod 0755 "$ROOT"
-mkdir -p "$DATA"/{tickets,runs,worktrees.noindex,run,base-checks}
+for d in "$TOOL" "$DATA" "$RUNTIME" "$MIRROR" "$APPROVED"; do
+  [ ! -L "$d" ] || { echo "$d가 심볼릭 링크다. 무엇인지 확인하고 지운 뒤 다시 실행한다." >&2; exit 1; }
+done
+# Changes inside a tree another account owns run as that account: a recursive chmod as root follows a
+# file swapped for a symlink mid-walk. chown -R does not follow links.
+chown -R "$HUMAN":"$GROUP" "$TOOL"
+sudo -u "$HUMAN" chmod -R go-w "$TOOL"
+install -d -o "$AGENT" -g "$GROUP" -m 2775 "$DATA"
 chown -R "$AGENT":"$GROUP" "$DATA"
-find "$DATA" -type d -exec chmod 2775 {} +
+sudo -u "$AGENT" bash -c 'mkdir -p "$1"/{tickets,runs,worktrees.noindex,run,base-checks} && find "$1" -type d -exec chmod 2775 {} +' _ "$DATA"
 # The approved recipe, its history, the real keys and the wizard's state: the agent reads, never
 # replaces (design §7.2). Outside $DATA, which the agent owns.
 install -d -o "$HUMAN" -g "$GROUP" -m 0755 "$APPROVED"
+# The human's GitHub mirror (setup/start.sh fills it). Made here because the human can't write $ROOT.
+install -d -o "$HUMAN" -g "$GROUP" -m 0755 "$MIRROR"
+# Root runs node, npm and corepack from $RUNTIME. Anything in it not root's, or writable by others, may
+# have been put there while $ROOT was the human's: download it again rather than run it.
+if [ -n "$(find "$RUNTIME" \( ! -user root -o ! -group root -o \( ! -type l -perm /022 \) \) -print -quit 2>/dev/null)" ]; then
+  rm -rf "$RUNTIME"
+fi
 
 step "Node $NODE_VERSION, pnpm, Codex $CODEX_VERSION → $RUNTIME/node"
 ARCH=$(dpkg --print-architecture)
@@ -189,12 +231,12 @@ sudo -u "$AGENT" -H env XDG_RUNTIME_DIR="/run/user/$AGENT_UID" DOCKER_HOST="unix
 ln -sf "$TOOL/bin/fieldtest" /usr/local/bin/fieldtest
 
 step "설치 마법사 (fieldtest-web, $HUMAN의 user unit)"
-"${AS_HUMAN[@]}" bash -c "umask 022 && cd '$TOOL/web' && npm ci --no-audit --no-fund && npm run build"
-chmod -R go-w "$TOOL/web"
+"${AS_HUMAN[@]}" bash -c "umask 022 && cd '$TOOL/web' && npm ci --no-audit --no-fund && npm run build && chmod -R go-w ."
 HUMAN_UID=$(id -u "$HUMAN")
 systemctl start "user@$HUMAN_UID.service"
-install -d -o "$HUMAN" -g "$GROUP" -m 0700 "$HUMAN_HOME/.config" "$HUMAN_HOME/.config/fieldtest" "$HUMAN_HOME/.config/systemd" "$HUMAN_HOME/.config/systemd/user"
-cat > "$HUMAN_HOME/.config/systemd/user/fieldtest-web.service" <<UNIT
+# As the human: root writing or chown-ing in the human's home would follow a symlink put there.
+"${AS_HUMAN[@]}" install -d -m 0700 "$HUMAN_HOME/.config" "$HUMAN_HOME/.config/fieldtest" "$HUMAN_HOME/.config/systemd" "$HUMAN_HOME/.config/systemd/user"
+"${AS_HUMAN[@]}" tee "$HUMAN_HOME/.config/systemd/user/fieldtest-web.service" >/dev/null <<UNIT
 [Unit]
 Description=fieldtest dashboard and setup wizard on 127.0.0.1:4310
 
@@ -209,7 +251,6 @@ StandardError=append:$DATA/run/web.log
 [Install]
 WantedBy=default.target
 UNIT
-chown "$HUMAN":"$GROUP" "$HUMAN_HOME/.config/systemd/user/fieldtest-web.service"
 sudo -u "$HUMAN" XDG_RUNTIME_DIR="/run/user/$HUMAN_UID" systemctl --user daemon-reload
 sudo -u "$HUMAN" XDG_RUNTIME_DIR="/run/user/$HUMAN_UID" systemctl --user enable --now fieldtest-web.service
 

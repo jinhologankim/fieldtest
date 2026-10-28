@@ -55,6 +55,15 @@ sudo git -C /srv/fieldtest/code checkout --detach "$(git -C /srv/fieldtest/code 
 sudo bash /srv/fieldtest/code/setup/install.sh base --name <설치 이름>
 ```
 
+첫 설치 뒤 `/srv/fieldtest/code`는 사람 계정 소유라서 install.sh를 거기서 다시 실행하지 않는다(root가 사람 계정이
+바꿀 수 있는 코드를 실행하게 된다. install.sh도 멈춘다). 관리자 계정에서 새로 clone해 그 사본으로 실행한다:
+
+```bash
+git clone https://github.com/immensus-team/fieldtest.git ~/fieldtest-install
+sudo bash ~/fieldtest-install/setup/install.sh base --name <설치 이름>
+rm -rf ~/fieldtest-install
+```
+
 접속은 `ssh -L 4310:127.0.0.1:4310 <서버>` 뒤 `http://127.0.0.1:4310`을 연다.
 
 ### 2. 설치 마법사
