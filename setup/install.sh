@@ -177,6 +177,8 @@ if [ "$OS" = debian ]; then
   ROOTLESS_BIN=$RUNTIME/docker-rootless
   install -d -m 0755 "$ROOTLESS_BIN"
   ln -sf /usr/share/docker.io/contrib/dockerd-rootless.sh /usr/share/docker.io/contrib/dockerd-rootless-setuptool.sh /usr/bin/docker "$ROOTLESS_BIN/"
+  # Rootless dockerd cannot load kernel modules and Debian does not load ip_tables at boot.
+  modprobe ip_tables || [ -d /sys/module/ip_tables ]
 fi
 AGENT_UID=$(id -u "$AGENT")
 systemctl start "user@$AGENT_UID.service"
