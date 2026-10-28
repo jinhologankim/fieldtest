@@ -88,11 +88,16 @@ step "에이전트는 인스턴스 메타데이터(IAM 자격 증명)에 접근�
 if [ "$OS" = debian ]; then
   # This one rule at every boot, not netfilter-persistent: saving the whole table would freeze Tailscale's
   # rules into a copy that is restored before tailscaled starts.
+  # No default dependencies: After=sysinit.target with Before=network-pre.target is a cycle on cloud-init images
+  # (networkd -> wait-online -> cloud-init-network -> sysinit), and systemd would drop a job at boot to break it.
   cat > /etc/systemd/system/fieldtest-metadata-block.service <<UNIT
 [Unit]
 Description=fieldtest: $AGENT cannot reach the instance metadata
+DefaultDependencies=no
+After=local-fs.target
 Wants=network-pre.target
-Before=network-pre.target
+Before=network-pre.target shutdown.target
+Conflicts=shutdown.target
 
 [Service]
 Type=oneshot
