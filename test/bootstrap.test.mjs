@@ -212,6 +212,20 @@ test("the human turns auto-merge on and off; the approved run guide is swapped w
   assert.equal(kept(), before + 2);
 });
 
+test("two run guides kept in the same millisecond get their own history names", async (t) => {
+  const { setAutoRoute } = await import("../lib/bootstrap.mjs");
+  const { readdirSync } = await import("node:fs");
+  rmSync(paths.recipeHistory, { recursive: true, force: true });
+  rmSync(paths.recipe, { recursive: true, force: true });
+  cpSync(draft({ autoRoute: null }), paths.recipe, { recursive: true });
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-10-28T15:41:42.428Z") });
+  setAutoRoute(true);
+  setAutoRoute(false);
+  setAutoRoute(true);
+  t.mock.timers.reset();
+  assert.deepEqual(readdirSync(paths.recipeHistory).sort(), ["2026-10-28T15-41-42-428Z", "2026-10-28T15-41-42-428Z-1", "2026-10-28T15-41-42-428Z-2"]);
+});
+
 test("verification restarts the app even when one is already running on the port", async () => {
   const { spawn } = await import("node:child_process");
   const stray = spawn("sleep", ["28"], { detached: true, stdio: "ignore" });
