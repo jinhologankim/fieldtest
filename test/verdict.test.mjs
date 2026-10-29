@@ -92,3 +92,15 @@ test("the card and Slack say 판정 대기 while the merge waits for the verdict
   assert.equal(cardOf(t).stage, "판정 대기");
   assert.equal(statusLabel(t), "판정 대기");
 });
+
+test("a marker of several words needs every word on the verdict line, in any order", () => {
+  const checked = [{ marker: "verdict gate=APPROVE claims=checked" }];
+  const gate = (value, claims, extra) => comment(`리뷰 요약\n\n<!-- verdict gate=${value} sha=${HEAD} claims=${claims} -->`, extra);
+  assert.equal(judge([gate("APPROVE", "partial")], checked).ok, false, "a partial approval waits");
+  assert.equal(judge([gate("APPROVE", "checked")], checked).ok, true);
+  assert.equal(judge([gate("APPROVE", "checked", { min: 2 }), gate("CHANGES", "checked", { min: 3 })], checked).ok, false, "a later CHANGES is still the newest of the kind");
+  assert.equal(judge([gate("APPROVE", "checked", { min: 2 }), gate("APPROVE", "partial", { min: 3 })], checked).ok, false);
+  assert.equal(judge([comment(`<!-- verdict gate=CHANGES gate=APPROVE sha=${HEAD} claims=checked -->`)], checked).ok, false, "a key named twice is refused");
+  assert.equal(judge([comment(`<!-- verdict gate=APPROVE sha=${HEAD} claims=checked claims=partial -->`)], checked).ok, false);
+  assert.equal(judge([comment(`<!-- verdict gate=APPROVE sha=${OLD} sha=${HEAD} claims=checked -->`)], checked).ok, false);
+});
