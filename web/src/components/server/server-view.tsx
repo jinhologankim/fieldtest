@@ -150,30 +150,61 @@ function AutoMerge() {
   );
 }
 
-// The host CPU split by what runs: one stacked bar plus a short legend that adds up to the CPU card.
-// 기타 is the rest of the host: system processes and work that ended inside the sample. Shares under
-// 0.5% are left out, so an idle host reads 쉬는 중 rather than a row of 0%.
-function CpuByKind({ groups, cores, hostPercent }: { groups: ServerProcessGroup[]; cores: number; hostPercent: number }) {
-  const capacity = cores * 100;
-  const visible = (cpu: number) => percentOf(cpu, capacity) >= 0.5;
-  const shown = groups.filter((g) => g.kind !== "other" && visible(g.cpu));
-  const rest = Math.max(0, (hostPercent / 100) * capacity - shown.reduce((a, g) => a + g.cpu, 0));
-  const parts = [...shown.map((g) => ({ key: g.kind, label: g.label, cpu: g.cpu })), ...(visible(rest) ? [{ key: "other", label: "기타", cpu: rest }] : [])];
+// Other users on the same host (another team's workers, the admin's sessions) get one share each,
+// colored by user name so a user keeps its color in both bars.
+const OTHERS_FILL = ["bg-amber-500", "bg-emerald-500", "bg-indigo-400", "bg-rose-400", "bg-lime-600"];
+function fillOf(kind: string, label: string) {
+  if (kind !== "others") return KIND_FILL[kind] ?? KIND_FILL.other;
+  return OTHERS_FILL[[...label].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % OTHERS_FILL.length];
+}
+
+// The host CPU or memory split by what runs: one stacked bar plus a short legend that adds up to the
+// card above. fieldtest's own work comes first, then each other user by name. 기타 is the rest of the
+// host: system processes, work that ended inside the sample, and for memory the kernel's own use.
+// Shares under 0.5% are left out, so an idle host reads 쉬는 중 rather than a row of 0%.
+function UsageByKind({
+  title,
+  groups,
+  value,
+  total,
+  used,
+  format,
+}: {
+  title: string;
+  groups: ServerProcessGroup[];
+  value: (g: ServerProcessGroup) => number;
+  total: number;
+  used: number;
+  format: (n: number) => string;
+}) {
+  const visible = (n: number) => percentOf(n, total) >= 0.5;
+  const shown = groups
+    .filter((g) => g.kind !== "other" && visible(value(g)))
+    .sort((a, b) => Number(a.kind === "others") - Number(b.kind === "others") || value(b) - value(a));
+  const sum = shown.reduce((a, g) => a + value(g), 0);
+  const rest = Math.max(0, used - sum);
+  // Per-process RSS counts shared pages once per process, so the shares can add up past what the host
+  // uses. The bar then shrinks to the used part; the legend keeps each share's own number.
+  const fit = sum > used && used > 0 ? used / sum : 1;
+  const parts = [
+    ...shown.map((g) => ({ key: `${g.kind}:${g.label}`, fill: fillOf(g.kind, g.label), label: g.kind === "others" ? `${g.label} 계정` : g.label, n: value(g) })),
+    ...(visible(rest) ? [{ key: "other", fill: KIND_FILL.other, label: "기타", n: rest }] : []),
+  ];
   return (
     <motion.div variants={rise}>
       <Card size="sm" className="gap-3 px-4">
-        <span className="text-sm text-muted-foreground">CPU를 쓰는 작업</span>
+        <span className="text-sm text-muted-foreground">{title}</span>
         <div
           className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted"
           role="img"
-          aria-label={parts.map((p) => `${p.label} ${pct(percentOf(p.cpu, capacity))}%`).join(", ") || "쉬는 중"}
+          aria-label={parts.map((p) => `${p.label} ${format(p.n)}`).join(", ") || "쉬는 중"}
         >
           {parts.map((p) => (
             <motion.div
               key={p.key}
-              className={cn("h-full", KIND_FILL[p.key] ?? KIND_FILL.other)}
+              className={cn("h-full", p.fill)}
               initial={false}
-              animate={{ width: `${percentOf(p.cpu, capacity)}%` }}
+              animate={{ width: `${percentOf(p.n * fit, total)}%` }}
               transition={{ type: "spring", visualDuration: 0.5, bounce: 0 }}
             />
           ))}
@@ -185,14 +216,15 @@ function CpuByKind({ groups, cores, hostPercent }: { groups: ServerProcessGroup[
             <AnimatePresence initial={false} mode="popLayout">
               {parts.map((p) => (
                 <motion.li key={p.key} layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex items-center gap-1.5">
-                  <span className={cn("size-2 rounded-full", KIND_FILL[p.key] ?? KIND_FILL.other)} />
+                  <span className={cn("size-2 rounded-full", p.fill)} />
                   {p.label}
-                  <span className="text-muted-foreground tabular-nums">{pct(percentOf(p.cpu, capacity))}%</span>
+                  <span className="text-muted-foreground tabular-nums">{format(p.n)}</span>
                 </motion.li>
               ))}
             </AnimatePresence>
           </ul>
         )}
+        {fit < 1 && <p className="text-xs text-muted-foreground">합이 실제 사용량보다 큽니다. 여러 프로세스가 함께 쓰는 메모리를 각자 세기 때문입니다.</p>}
       </Card>
     </motion.div>
   );
@@ -422,7 +454,15 @@ export function ServerView() {
           </Metric>
         </div>
       </div>
-      <CpuByKind groups={s.groups} cores={s.cpu.cores} hostPercent={s.cpu.percent} />
+      <UsageByKind
+        title="CPU를 쓰는 작업"
+        groups={s.groups}
+        value={(g) => g.cpu}
+        total={s.cpu.cores * 100}
+        used={s.cpu.percent * s.cpu.cores}
+        format={(n) => `${pct(percentOf(n, s.cpu.cores * 100))}%`}
+      />
+      <UsageByKind title="메모리를 쓰는 작업" groups={s.groups} value={(g) => g.rssBytes} total={s.memory.totalBytes} used={memUsed} format={bytes} />
       <CheckTimes checks={s.checks} cores={s.cpu.cores} />
       <Processes s={s} />
     </motion.div>

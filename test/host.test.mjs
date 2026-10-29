@@ -46,6 +46,33 @@ test("processes are grouped by what they run", () => {
   assert.equal(classify("bash").kind, "other");
 });
 
+test("other users' processes count per user name, with no pid or command line leaving the host", async () => {
+  const { describeProcess, summarize } = await import("../lib/host.mjs");
+  const own = ["fieldtest", "fieldtest-agent"];
+  const arg = "--project /home/admin/PRIVATE-ARG-42";
+  const procs = [
+    { pid: 10, cpu: 50, rssBytes: 100, ...describeProcess("fieldtest-agent", "claude -p --output-format json", own) },
+    { pid: 11, cpu: 30, rssBytes: 300, ...describeProcess("admin", `claude ${arg}`, own) },
+    { pid: 12, cpu: 10, rssBytes: 400, ...describeProcess("admin", `node codex exec ${arg}`, own) },
+    { pid: 13, cpu: 1, rssBytes: 50, ...describeProcess("root", "/usr/sbin/sshd -D", own) },
+  ];
+  const { groups, top } = summarize(procs, (s) => s);
+  assert.deepEqual(
+    groups.map((g) => [g.kind, g.label, g.count, g.cpu, g.rssBytes]),
+    [
+      ["claude", "Claude", 1, 50, 100],
+      ["others", "admin", 2, 40, 700],
+      ["others", "root", 1, 1, 50],
+    ],
+  );
+  assert.deepEqual(
+    top.map((p) => p.pid),
+    [10],
+  );
+  const sent = JSON.stringify({ groups, top });
+  for (const word of ["PRIVATE-ARG-42", "sshd", "codex exec", '"pid":11']) assert.ok(!sent.includes(word), `${word} leaked: ${sent}`);
+});
+
 test("the Slack service is listed only when Slack is connected", async () => {
   const { unitsFor } = await import("../lib/host.mjs");
   assert.ok(unitsFor(true).some((u) => u.unit === "fieldtest-slack.service"));
