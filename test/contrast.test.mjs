@@ -52,7 +52,7 @@ const paint = (cls, prefix, under) => {
   return m[2] ? over(token(m[1]), Number(m[2]) / 100, under) : token(m[1]);
 };
 
-const chipClass = board.match(/className="(rounded-full [^"]*tabular-nums)"/)[1];
+const chipClass = board.match(/className="(rounded-full [^"]*tabular-nums[^"]*)"/)[1];
 const boardBg = token("board");
 const chipBg = paint(chipClass, "bg", boardBg);
 

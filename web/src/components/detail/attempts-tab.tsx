@@ -34,7 +34,7 @@ function FindingItem({ finding }: { finding: Finding }) {
   return (
     <li className="space-y-1 rounded-lg border p-3 text-sm">
       <div className="flex items-start gap-2">
-        <span className="mt-px shrink-0 rounded bg-foreground/8 px-1.5 text-[11px] font-semibold uppercase">
+        <span className="mt-px shrink-0 rounded bg-foreground/8 px-1.5 text-[11px] font-semibold uppercase premixed-severity-chip">
           {finding.severity}
         </span>
         <span className="font-medium">{finding.title}</span>

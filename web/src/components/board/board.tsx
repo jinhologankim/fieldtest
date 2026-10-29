@@ -248,7 +248,7 @@ export function Board({ overview, track }: { overview: Overview; track: Track })
                     )}
                   />
                   <h2 className="text-[13px] font-semibold">{label}</h2>
-                  <span className="rounded-full bg-foreground/8 px-1.5 text-[11px] font-medium text-foreground/70 tabular-nums">
+                  <span className="rounded-full bg-foreground/8 px-1.5 text-[11px] font-medium text-foreground/70 tabular-nums premixed-count-chip">
                     {count}
                   </span>
                 </header>
