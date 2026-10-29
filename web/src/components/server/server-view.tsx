@@ -362,7 +362,7 @@ function Header({ s, freshness }: { s: ServerStatus; freshness: ReactNode }) {
   );
 }
 
-function ServerSkeleton() {
+export function ServerSkeleton() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-3">
       <Skeleton className="h-8 w-56 rounded-lg" />

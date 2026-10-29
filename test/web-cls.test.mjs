@@ -24,6 +24,8 @@ const { STEPS, completeStep } = await import("../lib/setup.mjs");
 for (const step of STEPS) completeStep(step, {});
 
 let server, base, chrome, ws;
+// Set by a test to keep the first /api/overview waiting, so the page can be seen while it loads.
+let holdOverview = 0;
 let nextId = 0;
 const pending = new Map();
 const send = (method, params = {}, sessionId) =>
@@ -38,7 +40,9 @@ before(async () => {
   // loop and watch never ran here, so the overview carries the stale-process alerts; QA-0001 waits for a decision.
   createTicket({ id: "QA-0001", status: "awaiting", title: "장바구니 합계가 NaN", severity: "high", screen: "cart", attempt: 1, kind: "defect", track: "fix" });
   createTicket({ id: "QA-0002", status: "fixing", title: "긴 이름이 넘친다", severity: "low", screen: "product", attempt: 1, kind: "defect", track: "fix" });
-  server = createServer(handler());
+  const handle = handler();
+  server = createServer((req, res) =>
+    holdOverview && req.url.startsWith("/api/overview") ? setTimeout(() => handle(req, res), holdOverview) : handle(req, res));
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
   base = `http://127.0.0.1:${server.address().port}`;
 
@@ -70,6 +74,22 @@ after(() => {
   server?.close();
 });
 
+// Opens path, waits, and returns what expression evaluates to; closes the tab afterwards.
+async function evalAfter(path, width, height, ms, expression) {
+  const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+  const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+  try {
+    await send("Page.enable", {}, sessionId);
+    await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }, sessionId);
+    await send("Page.navigate", { url: base + path }, sessionId);
+    await new Promise((ok) => setTimeout(ok, ms));
+    const { result } = await send("Runtime.evaluate", { expression, returnByValue: true }, sessionId);
+    return result.value;
+  } finally {
+    await send("Target.closeTarget", { targetId });
+  }
+}
+
 // Layout-shift score of one fresh load, summed the way CLS counts it (shifts without recent input).
 async function clsOf(path, width, height) {
   const { targetId } = await send("Target.createTarget", { url: "about:blank" });
@@ -93,5 +113,18 @@ for (const [path, width, height] of [["/", 1440, 900], ["/", 390, 844], ["/?v=se
   test(`opening ${path} at ${width} with alerts barely shifts the page (CLS < 0.02)`, { skip }, async () => {
     const cls = await clsOf(path, width, height);
     assert.ok(cls < 0.02, `CLS ${cls}`);
+  });
+}
+
+// Before the first overview the server and log screens drew nothing under the header (lumen REVISE ebe8ea2).
+for (const path of ["/?v=server", "/?v=log"]) {
+  test(`${path} shows a skeleton under the header while /api/overview is loading`, { skip }, async () => {
+    holdOverview = 3000;
+    try {
+      const skeletons = await evalAfter(path, 390, 844, 1500, `document.querySelectorAll("main [data-slot=skeleton]").length`);
+      assert.ok(skeletons > 0, `skeletons in main: ${skeletons}`);
+    } finally {
+      holdOverview = 0;
+    }
   });
 }
