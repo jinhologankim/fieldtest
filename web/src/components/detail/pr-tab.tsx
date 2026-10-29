@@ -103,7 +103,7 @@ export function PrTab({ id, hasPr }: { id: string; hasPr: boolean }) {
             "rounded px-1.5 py-px text-[11px] font-semibold",
             pr.codex === "clean" && "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
             pr.codex === "findings" && "bg-amber-500/14 text-amber-800 dark:text-amber-300",
-            pr.codex === "pending" && "bg-foreground/8 text-muted-foreground",
+            pr.codex === "pending" && "bg-foreground/8 text-foreground/70 dark:text-muted-foreground",
           )}
         >
           {CODEX[pr.codex]}

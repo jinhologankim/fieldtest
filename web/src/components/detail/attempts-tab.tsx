@@ -170,7 +170,7 @@ function RoundNode({ round }: { round: Round }) {
       failed={failed}
       badge={
         round.status && (
-          <span className="rounded bg-foreground/8 px-1.5 text-[11px] font-medium text-muted-foreground">{round.status}</span>
+          <span className="rounded bg-foreground/8 px-1.5 text-[11px] font-medium text-foreground/70 dark:text-muted-foreground">{round.status}</span>
         )
       }
     >
