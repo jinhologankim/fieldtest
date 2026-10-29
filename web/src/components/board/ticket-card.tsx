@@ -85,7 +85,7 @@ export function TicketCard({
               {card.pr && <PrChip pr={card.pr} />}
             </span>
           </div>
-          <h3 className="line-clamp-2 text-[13.5px] leading-snug font-medium text-pretty">{card.title}</h3>
+          <h3 className="line-clamp-2 text-[13.5px] leading-snug font-medium text-pretty [overflow-wrap:anywhere]">{card.title}</h3>
           <div className="flex flex-wrap items-center gap-1.5">
             <span
               className={cn(
