@@ -145,9 +145,11 @@
     @apply border-border outline-ring/50;
     }
   /* Korean wraps between words, not inside one (#23). On body so the sheet and tooltips portaled out of the
-     dashboard get it too. */
+     dashboard get it too. A word with no break in it (a long URL, Korean with no spaces) breaks anywhere
+     rather than overflow (#49). `anywhere`, not `break-word`: only it lowers min-content, so grid tracks and
+     flex items such as the summary's <dd> and the feedback box shrink to fit instead of growing to the word. */
   body {
-    @apply bg-background text-foreground break-keep;
+    @apply bg-background text-foreground break-keep wrap-anywhere;
     }
   button:not(:disabled), [role="button"]:not(:disabled) {
     cursor: pointer;
