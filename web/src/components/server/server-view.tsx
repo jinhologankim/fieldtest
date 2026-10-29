@@ -1,6 +1,6 @@
-import { AlertTriangle, BellOff, CheckCircle2, ChevronDown, Clock, GitMerge, Pause, Play, XCircle } from "lucide-react";
+import { AlertTriangle, BellOff, CheckCircle2, ChevronDown, Clock, GitMerge, Pause, Play } from "lucide-react";
 import { AnimatePresence, motion, stagger, useReducedMotion } from "motion/react";
-import { type ReactNode, useMemo, useState } from "react";
+import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { useServer, useSetAutoMerge, useSettings } from "@/api/client";
 import { useReopen } from "@/api/setup";
 import type { ServerCheckTime, ServerProcessGroup, ServerService, ServerStatus } from "@/api/types";
@@ -55,15 +55,15 @@ function Metric({ title, value, unit, level = "ok", children }: { title: string;
   );
 }
 
+// A stopped service is told once, in ServiceAlerts below; this says only that all of them run (#21).
 function Health({ services }: { services: ServerService[] }) {
-  const down = services.filter((s) => s.active !== "active");
-  const Icon = down.length ? XCircle : CheckCircle2;
+  if (services.some((s) => s.active !== "active")) return null;
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className={cn("flex items-center gap-1 text-sm font-medium", down.length ? "text-destructive" : "text-ok")}>
-          <Icon className="size-4" />
-          {down.length ? `서비스 ${down.length}개 멈춤` : "정상"}
+        <span className="flex items-center gap-1 text-sm font-medium whitespace-nowrap text-ok">
+          <CheckCircle2 className="size-4" />
+          정상
         </span>
       </TooltipTrigger>
       <TooltipContent>
@@ -78,7 +78,7 @@ function Health({ services }: { services: ServerService[] }) {
   );
 }
 
-// Only a unit that is not running gets a card.
+// Only a unit that is not running gets a card. Its first line is what to do about it.
 function ServiceAlerts({ services }: { services: ServerService[] }) {
   const down = services.filter((s) => s.active !== "active");
   return (
@@ -86,6 +86,16 @@ function ServiceAlerts({ services }: { services: ServerService[] }) {
       {down.length > 0 && (
         <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
           <div role="alert" className="flex flex-col gap-1 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm">
+            <p className="font-medium">멈춘 서비스 {down.length}개를 서버에서 다시 시작하세요</p>
+            <code className="mb-1 font-mono text-xs text-muted-foreground">
+              systemctl --user restart
+              {down.map((s) => (
+                <Fragment key={s.unit}>
+                  {" "}
+                  <span className="whitespace-nowrap">{s.unit}</span>
+                </Fragment>
+              ))}
+            </code>
             {down.map((s) => (
               <div key={s.unit} className="flex items-center gap-2">
                 <AlertTriangle className="size-4 shrink-0 text-destructive" />
@@ -349,7 +359,7 @@ function Freshness({ updatedAt, failed, live, onLive }: { updatedAt: number; fai
   const stale = live && (failed || now - updatedAt > STALE_MS);
   return (
     <div className="ml-auto flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-      <span role="status" className={cn("flex items-center gap-1", stale && "font-medium")}>
+      <span role="status" className={cn("flex items-center gap-1 whitespace-nowrap", stale && "font-medium")}>
         {stale && <Clock className="size-3.5" />}
         {live ? relative(new Date(updatedAt).toISOString(), now) : "일시정지"}
       </span>
@@ -363,7 +373,8 @@ function Freshness({ updatedAt, failed, live, onLive }: { updatedAt: number; fai
 function Header({ s, freshness }: { s: ServerStatus; freshness: ReactNode }) {
   const inst = s.host.instance;
   return (
-    <motion.div variants={rise} className="flex items-center gap-3">
+    // A phone gets two lines: name and health, then version and freshness (#21).
+    <motion.div variants={rise} className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <Tooltip>
         <TooltipTrigger asChild>
           <h2 className="text-lg font-semibold tracking-tight">{inst ? inst.type : s.host.name}</h2>
@@ -378,18 +389,20 @@ function Header({ s, freshness }: { s: ServerStatus; freshness: ReactNode }) {
         </TooltipContent>
       </Tooltip>
       <Health services={s.services} />
-      {s.version.current && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="font-mono text-xs text-muted-foreground">{s.version.current}</span>
-          </TooltipTrigger>
-          <TooltipContent>
-            <div>1시간마다 새 버전을 확인해 자동으로 업데이트합니다.</div>
-            {s.version.waiting && <div>{s.version.waiting}: 에이전트 작업이 끝나면 업데이트합니다.</div>}
-          </TooltipContent>
-        </Tooltip>
-      )}
-      {freshness}
+      <div className="flex min-w-0 basis-full items-center gap-3 sm:flex-1 sm:basis-auto">
+        {s.version.current && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">{s.version.current}</span>
+            </TooltipTrigger>
+            <TooltipContent>
+              <div>1시간마다 새 버전을 확인해 자동으로 업데이트합니다.</div>
+              {s.version.waiting && <div>{s.version.waiting}: 에이전트 작업이 끝나면 업데이트합니다.</div>}
+            </TooltipContent>
+          </Tooltip>
+        )}
+        {freshness}
+      </div>
     </motion.div>
   );
 }
@@ -432,7 +445,7 @@ export function ServerView() {
   const memLevel = usageLevel(memPct);
   const diskLevel = usageLevel(diskPct);
   return (
-    <motion.div variants={grid} initial={reduce ? false : "hidden"} animate="show" className="mx-auto flex max-w-3xl flex-col gap-3">
+    <motion.div variants={grid} initial={reduce ? false : "hidden"} animate="show" className="mx-auto flex max-w-3xl flex-col gap-3 break-keep">
       <Header s={s} freshness={<Freshness updatedAt={server.dataUpdatedAt} failed={server.isRefetchError} live={live} onLive={setLive} />} />
       <ServiceAlerts services={s.services} />
       <AutoMerge />

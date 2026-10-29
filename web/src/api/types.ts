@@ -115,7 +115,7 @@ export interface Overview {
   exploring: Exploring | null;
   cards: Card[];
   // Problems worth a banner: repeated failures, stale processes.
-  alerts: { text: string; ticket: string | null }[];
+  alerts: { text: string; ticket: string | null; kind?: "process" }[]; // process: a stopped service, shown in full on the server screen
   commands: Command[]; // newest first, last 30
 }
 
