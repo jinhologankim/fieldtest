@@ -325,6 +325,15 @@ export interface AiLimitAccount {
   week: AiLimitWindow;
 }
 
+// The loop's caps from install.json `limits` (setup/limits.sh writes them into fieldtest.service).
+export interface FieldtestLimits {
+  memoryHigh: string; // systemd size: 8G, 512M …
+  memoryMax: string;
+  cpuWeight: number; // 1–10000
+  memoryCurrentBytes: number | null; // null when systemctl could not say
+  source: "install" | "default"; // default: install.json sets none of the three
+}
+
 export interface ServerStatus {
   at: string;
   host: {
@@ -343,6 +352,7 @@ export interface ServerStatus {
   version: { current: string | null; waiting: string | null };
   checks: ServerCheckTime[];
   limits: AiLimitAccount[];
+  fieldtestLimits: FieldtestLimits;
   groups: ServerProcessGroup[];
   top: ServerProcess[];
 }
