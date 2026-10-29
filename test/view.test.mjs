@@ -130,10 +130,10 @@ test("a ticket on the automatic route says so; one for the human keeps its reaso
   const auto = ticket("awaiting", { route: { auto: true, reasons: [], attempt: 1 } });
   assert.equal(stageOf(auto), "자동 진행 대기");
   assert.equal(progressOf(auto).detail, "watch가 곧 PR을 만듦");
-  assert.deepEqual(cardOf(auto).route, { auto: true, reasons: [] });
+  assert.deepEqual(cardOf(auto).route, { auto: true, reasons: [], attempt: 1 });
   const human = ticket("awaiting", { route: { auto: false, reasons: ["시각 수정"], attempt: 1 } });
   assert.equal(stageOf(human), "승인 대기");
-  assert.deepEqual(cardOf(human).route, { auto: false, reasons: ["시각 수정"] });
+  assert.deepEqual(cardOf(human).route, { auto: false, reasons: ["시각 수정"], attempt: 1 });
   assert.equal(cardOf(ticket("merged", { autoMerge: { at: "x", auto: true } })).autoMerged, true);
   assert.equal(cardOf(ticket("merged", { autoMerge: { at: "x" } })).autoMerged, false);
   assert.equal(cardOf(ticket("merged", { autoMerge: { at: "x", final: true } })).autoMerged, true);
@@ -142,6 +142,30 @@ test("a ticket on the automatic route says so; one for the human keeps its reaso
   assert.equal(stageOf(reached), "자동 머지 중");
   assert.equal(progressOf(reached).detail, "자동 머지 기준 다시 확인 대기");
   assert.deepEqual(actionsOf(reached), []);
+});
+
+// The gate outside the repo (agent-config server/fieldtest-ask.sh) reads only /api/overview cards and
+// asks the human the way lib/slack.mjs asksHuman does: a route judged for this attempt, not automatic.
+const gateAsks = (c) => c.route?.attempt === c.attempt && !c.route.auto;
+
+test("a card carries the attempt its route was judged for", () => {
+  const judged = cardOf(ticket("awaiting", { attempt: 2, route: { auto: false, reasons: ["시각 수정"], attempt: 2 } }));
+  assert.equal(judged.attempt, 2);
+  assert.equal(judged.route.attempt, 2);
+  assert.equal(gateAsks(judged), true);
+  // A revise started attempt 3; the route left from attempt 2 is not watch's judgment of it yet.
+  const stale = cardOf(ticket("awaiting", { attempt: 3, route: { auto: false, reasons: ["시각 수정"], attempt: 2 } }));
+  assert.equal(stale.attempt, 3);
+  assert.equal(stale.route.attempt, 2);
+  assert.equal(gateAsks(stale), false);
+  assert.equal(cardOf(ticket("awaiting", { attempt: 1 })).route, null);
+  assert.equal(cardOf(ticket("awaiting", { route: { auto: false, reasons: [] } })).route.attempt, null);
+  assert.equal(cardOf(ticket("awaiting")).attempt, null);
+});
+
+test("a final-review card carries its PR fix round", () => {
+  assert.deepEqual(cardOf(ticket("final-review", { pr: { number: 324, url: "u", round: 2 } })).pr, { number: 324, url: "u", round: 2 });
+  assert.equal(cardOf(ticket("final-review", { pr: { number: 324, url: "u" } })).pr.round, null);
 });
 
 test("a card says which board it belongs to", () => {

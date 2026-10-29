@@ -9,6 +9,7 @@ const { useFixtureRecipe } = await import("./helpers/recipe.mjs");
 useFixtureRecipe();
 const { asksHuman, buttonsFor, commandHint, commandModal, parentBlocks, parseCommand, route, routeLine, slackToPlain, statusNote } = await import("../lib/slack.mjs");
 const { STATUSES } = await import("../lib/store.mjs");
+const { cardOf } = await import("../lib/view.mjs");
 
 test("commands parse with or without a ticket id and a colon", () => {
   assert.deepEqual(parseCommand("승인"), { id: null, verb: "승인", arg: "" });
@@ -202,6 +203,21 @@ test("the automatic route shows on the message and its merge is announced", () =
   assert.equal(routeLine(human), "👤 사람 확인 이유: 시각 수정, 화면 문구 변경 (a.tsx)");
   assert.equal(routeLine({ ...human, status: "pr-review" }), null);
   assert.equal(routeLine({ ...t, route: undefined }), null);
+});
+
+// agent-config server/fieldtest-ask.sh sees only /api/overview cards; on an awaiting card its check must
+// agree with asksHuman.
+test("an awaiting card is enough to tell what asksHuman tells", () => {
+  const gateAsks = (c) => c.route?.attempt === c.attempt && !c.route.auto;
+  for (const t of [
+    { attempt: 1 },
+    { attempt: 1, route: { auto: true, reasons: [], attempt: 1 } },
+    { attempt: 2, route: { auto: false, reasons: ["시각 수정"], attempt: 1 } },
+    { attempt: 1, route: { auto: false, reasons: ["시각 수정"], attempt: 1 } },
+  ]) {
+    const ticket = { id: "QA-0001", title: "t", status: "awaiting", ...t };
+    assert.equal(gateAsks(cardOf(ticket)), asksHuman(ticket), JSON.stringify(t));
+  }
 });
 
 test("Slack hears only of what the human must act on", () => {

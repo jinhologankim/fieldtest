@@ -41,11 +41,14 @@ export interface Card {
   status: string; // raw status, e.g. "pr-fixing"
   column: Column;
   stage: string; // Korean stage label, e.g. "PR 수정 라운드 2"
-  pr: { number: number; url: string } | null;
+  pr: { number: number; url: string; round?: number | null } | null; // round: PR fix rounds so far
   autoMerge: boolean;
   // lib/route.mjs: auto when the ticket goes from ticket to merge without the human; reasons say why
   // the human decides otherwise. Null before watch has judged the candidate.
-  route: { auto: boolean; reasons: string[] } | null;
+  // attempt: the candidate attempt watch judged the route for; below the card's attempt it is left
+  // from before a revise.
+  route: { auto: boolean; reasons: string[]; attempt?: number | null } | null;
+  attempt?: number | null; // which candidate this is; a revise starts the next one
   autoMerged: boolean; // merged on the automatic route
   group: { role: "group"; members: string[] } | { role: "member"; id: string } | null;
   blocked: Blocked | null;
