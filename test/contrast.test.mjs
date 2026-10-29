@@ -6,6 +6,8 @@ import { test } from "node:test";
 // Contrast is computed from the color tokens, so it needs no browser.
 const css = readFileSync(new URL("../web/src/index.css", import.meta.url), "utf8");
 const board = readFileSync(new URL("../web/src/components/board/board.tsx", import.meta.url), "utf8");
+const prTab = readFileSync(new URL("../web/src/components/detail/pr-tab.tsx", import.meta.url), "utf8");
+const attemptsTab = readFileSync(new URL("../web/src/components/detail/attempts-tab.tsx", import.meta.url), "utf8");
 
 const root = css.match(/:root\s*{([^}]*)}/)[1];
 const token = (name) => {
@@ -54,7 +56,18 @@ const chipClass = board.match(/className="(rounded-full [^"]*tabular-nums)"/)[1]
 const boardBg = token("board");
 const chipBg = paint(chipClass, "bg", boardBg);
 
+// Detail panel badges on the sheet (`bg-popover`), issue #29.
+const pendingClass = prTab.match(/pr\.codex === "pending" && "([^"]*)"/)[1];
+const roundClass = attemptsTab.match(/<span className="(rounded bg-foreground\/8 [^"]*)">\{round\.status\}/)[1];
+const sheetBg = token("popover");
+const badgeOn = (cls) => {
+  const bg = paint(cls, "bg", sheetBg);
+  return [paint(cls, "text", bg), bg];
+};
+
 const places = [
+  ["PR tab codex pending badge", ...badgeOn(pendingClass)],
+  ["attempts tab round status badge", ...badgeOn(roundClass)],
   ["column count chip", paint(chipClass, "text", chipBg), chipBg],
   ["empty column text", token("muted-foreground"), boardBg],
   ['done column "더 보기"', token("muted-foreground"), boardBg],
@@ -65,5 +78,12 @@ for (const [name, fg, bg] of places) {
   test(`light theme: ${name} keeps 4.5:1`, () => {
     const ratio = contrast(fg, bg);
     assert.ok(ratio >= 4.5, `${name} is ${ratio.toFixed(2)}:1`);
+  });
+}
+
+// The light fix must not reach the dark theme: both badges keep their dark text color.
+for (const [name, cls] of [["PR tab codex pending badge", pendingClass], ["attempts tab round status badge", roundClass]]) {
+  test(`dark theme: ${name} keeps text-muted-foreground`, () => {
+    assert.match(cls, /(?:^|\s)dark:text-muted-foreground(?=\s|$)/);
   });
 }
