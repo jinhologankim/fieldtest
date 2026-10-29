@@ -77,8 +77,8 @@ export function TicketCard({
     >
       <Frame active={card.progress.active} flash={flash}>
         <div className="space-y-2.5 p-3">
-          <div className="flex items-center gap-1.5">
-            <span className="font-mono text-[11px] font-medium text-muted-foreground">{card.id}</span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-mono text-[11px] font-medium whitespace-nowrap text-muted-foreground">{card.id}</span>
             <SeverityBadge severity={card.severity} />
             <KindBadge kind={card.kind} />
             <span className="ml-auto flex items-center gap-1">

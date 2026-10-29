@@ -120,6 +120,20 @@ export function Board({ overview, track }: { overview: Overview; track: Track })
   const [kind, setKind] = useState("all");
   const [doneShown, setDoneShown] = useState(DONE_PAGE);
   const changed = useChanged(own);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const landed = useRef(false);
+  const awaiting = own.some((c) => c.column === "awaiting");
+
+  // On a phone the board opens on the column a person has to act on, not on an empty first column.
+  useEffect(() => {
+    const board = boardRef.current;
+    if (landed.current || !board || !window.matchMedia("(max-width: 639px)").matches) return;
+    landed.current = true;
+    const column = board.querySelector('[data-column="awaiting"]');
+    if (!awaiting || !column) return;
+    const inset = Number.parseFloat(getComputedStyle(board).scrollPaddingLeft) || 0;
+    board.scrollLeft += column.getBoundingClientRect().left - board.getBoundingClientRect().left - inset;
+  }, [awaiting]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -199,10 +213,11 @@ export function Board({ overview, track }: { overview: Overview; track: Track })
 
       <LayoutGroup id={track}>
         <motion.div
+          ref={boardRef}
           variants={columnsIn}
           initial={reduce ? false : "hidden"}
           animate="show"
-          className="thin-scroll flex min-h-0 flex-1 snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-4 sm:snap-none sm:px-5"
+          className="thin-scroll flex min-h-0 flex-1 snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-4 sm:snap-none sm:scroll-px-5 sm:px-5 lg:grid lg:grid-cols-5 lg:grid-rows-1"
         >
           {COLUMNS.map(({ key, label: base }) => {
             const label = key === "exploring" ? text.exploring : base;
@@ -213,8 +228,9 @@ export function Board({ overview, track }: { overview: Overview; track: Track })
               <motion.section
                 variants={columnIn}
                 key={key}
+                data-column={key}
                 aria-label={label}
-                className="flex w-[85vw] max-w-[340px] min-w-0 shrink-0 snap-start flex-col rounded-2xl bg-board ring-1 ring-border/60 sm:w-auto sm:max-w-none sm:min-w-[272px] sm:flex-1"
+                className="flex w-[85vw] max-w-[340px] min-w-0 shrink-0 snap-start flex-col rounded-2xl bg-board ring-1 ring-border/60 sm:w-auto sm:max-w-none sm:min-w-[272px] sm:flex-1 lg:min-w-0"
               >
                 <header className="flex items-center gap-2 px-3.5 pt-3 pb-2">
                   <span
