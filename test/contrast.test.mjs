@@ -234,3 +234,58 @@ test("without color-mix(), the 거절 button and stopped-service box paint what 
     near(premixed(`${sel}.premixed-stall-box`, "border-color"), over(red, borderAlpha, boxPainted), `${theme} stopped-service box border`);
   }
 });
+
+// Same fallback for the other two `variant="destructive"` buttons, issue #57: the reject dialog's `거절 보내기` (over the
+// dialog footer, bg-muted/50 on bg-popover) and the top bar's `연결 끊김 · 다시 시도` (over the header, bg-background/N
+// on the page's --background). The values are the pixels headless Chromium paints through color-mix().
+const dialog = readFileSync(new URL("../web/src/components/ui/dialog.tsx", import.meta.url), "utf8");
+const footerClass = dialog.match(/data-slot="dialog-footer"[\s\S]*?"([^"]*)"/)[1];
+const headerClass = topBar.match(/<header className="([^"]*)"/)[1];
+const offlineButton = topBar.match(/\{offline && \(\s*<Button ([^>]*)>/)[1];
+
+test("the reject dialog's 거절 보내기 button carries premixed-reject-submit for browsers without color-mix()", () => {
+  assert.match(actions, /<Button\s+type="submit"[^>]*className=\{action === "reject" \? "premixed-reject-submit" : undefined\}/);
+});
+test("the top bar's 연결 끊김 button carries premixed-offline-button for browsers without color-mix()", () => {
+  assert.match(offlineButton, /variant="destructive"/);
+  assert.match(offlineButton, /className="premixed-offline-button"/);
+});
+
+const moreDestructiveFallbacks = [];
+for (const [theme, sel, tok] of [["light", "", token], ["dark", ".dark ", darkToken]]) {
+  for (const [name, premix] of [["거절 보내기 button", "premixed-reject-submit"], ["연결 끊김 button", "premixed-offline-button"]]) {
+    moreDestructiveFallbacks.push(
+      [theme, name, () => tok("destructive"), () => premixed(`${sel}.${premix}`, "background-color")],
+      [theme, `${name} on hover`, () => tok("destructive"), () => premixed(`${sel}.${premix}:hover`, "background-color")],
+    );
+  }
+}
+for (const [theme, name, fg, bg] of moreDestructiveFallbacks) {
+  test(`without color-mix(), ${theme} theme: ${name} keeps 4.5:1`, () => {
+    const ratio = contrast(fg(), bg());
+    assert.ok(ratio >= 4.5, `${name} is ${ratio.toFixed(2)}:1`);
+  });
+}
+
+// The pre-mixed colors are what the classes paint through color-mix(), not a new design. Chromium's pixels for these
+// two buttons sit up to 2 8-bit steps from the sRGB model (1.8 at most, the header's backdrop-filter layer); a 5%
+// alpha change moves them about 10.
+test("without color-mix(), the 거절 보내기 and 연결 끊김 buttons paint what color-mix() paints (within two 8-bit steps)", () => {
+  const near = (got, want, what) =>
+    assert.ok(got.every((v, i) => Math.abs(v - want[i]) * 255 <= 2), `${what}: ${got.map((v) => Math.round(v * 255))} vs ${want.map((v) => Math.round(v * 255))}`);
+  const footerAlpha = footerClass.match(/(?:^|\s)bg-muted\/(\d+)(?=\s|$)/);
+  assert.ok(footerAlpha, `bg-muted/N in "${footerClass}"`);
+  // The header is --background over the page's --background, so either alpha (with or without backdrop-filter) leaves it.
+  assert.match(headerClass, /(?:^|\s)bg-background\/\d+(?=\s|$)/);
+  assert.match(headerClass, /(?:^|\s)supports-backdrop-filter:bg-background\/\d+(?=\s|$)/);
+  for (const [theme, sel, tok, dark] of [["light", "", token, ""], ["dark", ".dark ", darkToken, "dark:"]]) {
+    const red = tok("destructive");
+    const footer = over(tok("muted"), Number(footerAlpha[1]) / 100, tok("popover"));
+    const header = tok("background");
+    for (const [state, prefix] of [["", "bg"], [":hover", "hover:bg"]]) {
+      const a = alpha(destructiveClass, `${dark}${prefix}`);
+      near(premixed(`${sel}.premixed-reject-submit${state}`, "background-color"), over(red, a, footer), `${theme} 거절 보내기${state} background`);
+      near(premixed(`${sel}.premixed-offline-button${state}`, "background-color"), over(red, a, header), `${theme} 연결 끊김${state} background`);
+    }
+  }
+});
