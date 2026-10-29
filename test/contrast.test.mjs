@@ -87,3 +87,56 @@ for (const [name, cls] of [["PR tab codex pending badge", pendingClass], ["attem
     assert.match(cls, /(?:^|\s)dark:text-muted-foreground(?=\s|$)/);
   });
 }
+
+// Browsers without color-mix() (Safari 15.4–16.1) get the badges' pre-mixed colors from the
+// `@supports not (color: color-mix(...))` block instead of Tailwind's full-strength fallback, issues #37 and #45.
+const topBar = readFileSync(new URL("../web/src/components/top-bar.tsx", import.meta.url), "utf8");
+const dark = css.match(/\.dark\s*{([^}]*)}/)[1];
+const darkToken = (name) => {
+  const m = dark.match(new RegExp(`--${name}:\\s*oklch\\(([\\d.]+) ([\\d.]+) ([\\d.]+)\\)`));
+  assert.ok(m, `dark token --${name} is a plain oklch()`);
+  return oklchToSrgb(...m.slice(1).map(Number));
+};
+const noMix = css.match(/@supports not \(color: color-mix\([^)]*\)\) {([\s\S]*?)\n}/);
+const premixed = (selector, prop) => {
+  assert.ok(noMix, "index.css has an @supports not (color: color-mix()) block");
+  const rule = noMix[1].match(new RegExp(`(?:^|\\n)\\s*${selector.replace(/\./g, "\\.")}\\s*{([^}]*)}`));
+  assert.ok(rule, `${selector} rule in the no-color-mix block`);
+  const v = rule[1].match(new RegExp(`(?:^|[\\s;])${prop}:\\s*([^;]+);`))[1].trim();
+  if (v.startsWith("var(")) return null;
+  return v.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i).slice(1).map((x) => parseInt(x, 16) / 255);
+};
+const tabClass = topBar.match(/aria-label=\{`결정할 티켓[\s\S]*?className="([^"]*)"/)[1];
+
+for (const [name, cls, premix] of [
+  ["top tab count badge", tabClass, "premixed-tab-badge"],
+  ["PR tab codex pending badge", pendingClass, "premixed-muted-badge"],
+  ["attempts tab round status badge", roundClass, "premixed-muted-badge"],
+]) {
+  test(`${name} carries ${premix} for browsers without color-mix()`, () => {
+    assert.match(cls, new RegExp(`(?:^|\\s)${premix}(?=\\s|$)`));
+  });
+}
+
+const fallbackPlaces = [
+  ["light", "top tab count badge", () => token("warn"), () => premixed(".premixed-tab-badge", "background-color")],
+  ["dark", "top tab count badge", () => darkToken("warn"), () => premixed(".dark .premixed-tab-badge", "background-color")],
+  ["light", "detail panel muted badges", () => premixed(".premixed-muted-badge", "color"), () => premixed(".premixed-muted-badge", "background-color")],
+  ["dark", "detail panel muted badges", () => darkToken("muted-foreground"), () => premixed(".dark .premixed-muted-badge", "background-color")],
+];
+for (const [theme, name, fg, bg] of fallbackPlaces) {
+  test(`without color-mix(), ${theme} theme: ${name} keeps 4.5:1`, () => {
+    const ratio = contrast(fg(), bg());
+    assert.ok(ratio >= 4.5, `${name} is ${ratio.toFixed(2)}:1`);
+  });
+}
+
+// The pre-mixed colors are what `bg-foreground/8 text-foreground/70` paints on the sheet, not a new design.
+test("without color-mix(), the muted badges paint what color-mix() paints (within one 8-bit step)", () => {
+  const near = (got, want, what) =>
+    assert.ok(got.every((v, i) => Math.abs(v - want[i]) * 255 <= 1), `${what}: ${got.map((v) => Math.round(v * 255))} vs ${want.map((v) => Math.round(v * 255))}`);
+  const [lightFg, lightBg] = badgeOn(pendingClass);
+  near(premixed(".premixed-muted-badge", "background-color"), lightBg, "light background");
+  near(premixed(".premixed-muted-badge", "color"), lightFg, "light text");
+  near(premixed(".dark .premixed-muted-badge", "background-color"), over(darkToken("foreground"), 0.08, darkToken("popover")), "dark background");
+});
