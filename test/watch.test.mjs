@@ -7,6 +7,8 @@ import { test } from "node:test";
 const root = mkdtempSync(join(tmpdir(), "uq-watch-"));
 process.env.FIELDTEST_DATA = join(root, "data");
 process.env.HOME = join(root, "home");
+// No install.json here: the install name is the default "fieldtest", whatever the host has installed.
+process.env.FIELDTEST_INSTALL = join(root, "install.json");
 mkdirSync(join(process.env.HOME, ".config", "fieldtest"), { recursive: true });
 writeFileSync(join(process.env.HOME, ".config", "fieldtest", "slack.env"), "SLACK_BOT_TOKEN=xoxb-test\nSLACK_USER_ID=U1\n");
 mkdirSync(join(process.env.FIELDTEST_DATA, "run"), { recursive: true });
