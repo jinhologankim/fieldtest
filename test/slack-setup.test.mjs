@@ -6,6 +6,8 @@ import { test } from "node:test";
 
 process.env.HOME = mkdtempSync(join(tmpdir(), "ft-slack-home-"));
 process.env.FIELDTEST_DATA = mkdtempSync(join(tmpdir(), "ft-slack-"));
+// No install.json here: the install name is the default "fieldtest", whatever the host has installed.
+process.env.FIELDTEST_INSTALL = join(process.env.FIELDTEST_DATA, "install.json");
 const { useFixtureRecipe } = await import("./helpers/recipe.mjs");
 useFixtureRecipe();
 const envFile = join(process.env.HOME, ".config", "fieldtest", "slack.env");
