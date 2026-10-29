@@ -39,6 +39,7 @@ before(async () => {
   if (skip) return;
   createTicket(ticket("QA-0001"));
   createTicket(ticket("QA-0002"));
+  createTicket({ ...ticket("QA-0003"), reviseNote: "검사 실패: 결제 화면 테스트" });
   assert.equal(queueCommand("QA-0002", { verb: "거절", arg: "그대로 둡니다" }).status, 202);
   const handle = handler();
   server = createServer((req, res) => handle(req, res));
@@ -105,4 +106,11 @@ test("a queued 거절 replaces the what-to-do line with its receipt", { skip }, 
   assert.equal(count(text, REASON), 1);
   assert.ok(text.includes("거절 요청을 접수했습니다"));
   assert.ok(!text.includes("수정 지시를 주면"));
+});
+
+test("after a failed 재구현 the red box tells of the failure, so 요약 keeps the reason", { skip }, async () => {
+  const text = await sheetText("QA-0003");
+  assert.ok(text.includes("재구현 실패"));
+  assert.ok(text.includes("판단이 필요한 이유"));
+  assert.equal(count(text, REASON), 1);
 });
