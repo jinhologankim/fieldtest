@@ -277,6 +277,35 @@
       background-color: #462d2d;
     }
   }
+  /* The same variant on the reject dialog's 거절 보내기 (over the footer, bg-muted/50 on bg-popover) and the top bar's
+     연결 끊김 · 다시 시도 (over the header, bg-background/N on the page). The pixels Chromium paints through
+     color-mix(), #57. */
+  .premixed-reject-submit {
+    background-color: #f3e0e1;
+  }
+  .dark .premixed-reject-submit {
+    background-color: #402d2d;
+  }
+  .premixed-offline-button {
+    background-color: #f8e6e7;
+  }
+  .dark .premixed-offline-button {
+    background-color: #2e1b1b;
+  }
+  @media (hover: hover) {
+    .premixed-reject-submit:hover {
+      background-color: #f1d4d5;
+    }
+    .dark .premixed-reject-submit:hover {
+      background-color: #4c3333;
+    }
+    .premixed-offline-button:hover {
+      background-color: #f6dadb;
+    }
+    .dark .premixed-offline-button:hover {
+      background-color: #3b2222;
+    }
+  }
   /* Server view's stopped-service box: `bg-destructive/5 border-destructive/30` on the page, #51. */
   .premixed-stall-box {
     background-color: #fcf2f2;

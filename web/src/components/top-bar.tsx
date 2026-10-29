@@ -191,7 +191,7 @@ export function TopBar({
             arrives (#14). */}
         <div className="ml-auto flex min-w-[220px] items-center justify-end gap-1 sm:min-w-[244px] lg:ml-0">
           {offline && (
-            <Button variant="destructive" size="xs" onClick={onRetry}>
+            <Button variant="destructive" size="xs" className="premixed-offline-button" onClick={onRetry}>
               <WifiOff />
               연결 끊김 · 다시 시도
             </Button>

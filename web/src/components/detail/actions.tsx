@@ -147,7 +147,12 @@ function TextDialog({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               취소
             </Button>
-            <Button type="submit" variant={def.variant === "destructive" ? "destructive" : "default"} disabled={empty || pending}>
+            <Button
+              type="submit"
+              variant={def.variant === "destructive" ? "destructive" : "default"}
+              className={action === "reject" ? "premixed-reject-submit" : undefined}
+              disabled={empty || pending}
+            >
               {pending ? <Loader2 className="animate-spin" /> : <Send />}
               {def.verb} 보내기
             </Button>
