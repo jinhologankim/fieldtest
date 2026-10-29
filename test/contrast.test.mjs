@@ -178,3 +178,55 @@ test("without color-mix(), the count and severity chips paint what color-mix() p
     near(premixed(`${sel}.premixed-severity-chip`, "background-color"), over(tok("foreground"), 0.08, tok("popover")), `${theme} severity chip background`);
   }
 });
+
+// Same fallback for the detail sheet's 거절 button (`variant="destructive"`: bg-destructive/N over the sheet, rest and
+// hover) and the server view's stopped-service box (bg-destructive/5, border-destructive/30 over the page), issue #51.
+// Their text keeps its solid token on both paths, so only the backgrounds (and the box's border) are pre-mixed.
+const actions = readFileSync(new URL("../web/src/components/detail/actions.tsx", import.meta.url), "utf8");
+const button = readFileSync(new URL("../web/src/components/ui/button.tsx", import.meta.url), "utf8");
+const serverView = readFileSync(new URL("../web/src/components/server/server-view.tsx", import.meta.url), "utf8");
+const destructiveClass = button.match(/destructive:\s*"([^"]*)"/)[1];
+const stallClass = serverView.match(/<div role="alert" className="([^"]*)">/)[1];
+// The alpha of `<prefix>-destructive/N` among the variant's classes, e.g. "dark:hover:bg" in the button → 0.2.
+const alpha = (cls, prefix) => {
+  const m = cls.match(new RegExp(`(?:^|\\s)${prefix}-destructive/(\\d+)(?=\\s|$)`));
+  assert.ok(m, `${prefix}-destructive/N in "${cls}"`);
+  return Number(m[1]) / 100;
+};
+
+test("the 거절 button carries premixed-reject-button for browsers without color-mix()", () => {
+  assert.match(actions, /className=\{action === "reject" \? "premixed-reject-button" : undefined\}/);
+});
+test("the server view's stopped-service box carries premixed-stall-box for browsers without color-mix()", () => {
+  assert.match(stallClass, /(?:^|\s)premixed-stall-box(?=\s|$)/);
+});
+
+const destructiveFallbacks = [];
+for (const [theme, sel, tok] of [["light", "", token], ["dark", ".dark ", darkToken]]) {
+  destructiveFallbacks.push(
+    [theme, "거절 button", () => tok("destructive"), () => premixed(`${sel}.premixed-reject-button`, "background-color")],
+    [theme, "거절 button on hover", () => tok("destructive"), () => premixed(`${sel}.premixed-reject-button:hover`, "background-color")],
+    [theme, "stopped-service box title and labels", () => tok("foreground"), () => premixed(`${sel}.premixed-stall-box`, "background-color")],
+    [theme, "stopped-service box systemctl line and states", () => tok("muted-foreground"), () => premixed(`${sel}.premixed-stall-box`, "background-color")],
+  );
+}
+for (const [theme, name, fg, bg] of destructiveFallbacks) {
+  test(`without color-mix(), ${theme} theme: ${name} keeps 4.5:1`, () => {
+    const ratio = contrast(fg(), bg());
+    assert.ok(ratio >= 4.5, `${name} is ${ratio.toFixed(2)}:1`);
+  });
+}
+
+// The pre-mixed colors are what the classes paint through color-mix() in both themes, not a new design.
+test("without color-mix(), the 거절 button and stopped-service box paint what color-mix() paints (within one 8-bit step)", () => {
+  const near = (got, want, what) =>
+    assert.ok(got.every((v, i) => Math.abs(v - want[i]) * 255 <= 1), `${what}: ${got.map((v) => Math.round(v * 255))} vs ${want.map((v) => Math.round(v * 255))}`);
+  for (const [theme, sel, tok, dark] of [["light", "", token, ""], ["dark", ".dark ", darkToken, "dark:"]]) {
+    const red = tok("destructive");
+    near(premixed(`${sel}.premixed-reject-button`, "background-color"), over(red, alpha(destructiveClass, `${dark}bg`), tok("popover")), `${theme} 거절 background`);
+    near(premixed(`${sel}.premixed-reject-button:hover`, "background-color"), over(red, alpha(destructiveClass, `${dark}hover:bg`), tok("popover")), `${theme} 거절 hover background`);
+    const box = over(red, alpha(stallClass, "bg"), tok("background"));
+    near(premixed(`${sel}.premixed-stall-box`, "background-color"), box, `${theme} stopped-service box background`);
+    near(premixed(`${sel}.premixed-stall-box`, "border-color"), over(red, alpha(stallClass, "border"), box), `${theme} stopped-service box border`);
+  }
+});
