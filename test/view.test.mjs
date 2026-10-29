@@ -167,3 +167,26 @@ test("the banner shows a loop that keeps failing, which Slack alone used to repo
   assert.match(text({ failures: 3, lastError: { message: "claude 종료 1\n상세" } })[0], /에이전트 루프 오류 3회 연속: claude 종료 1$/);
   assert.deepEqual(text({ failures: 2, lastError: { message: "x" } }), []);
 });
+
+test("a stopped process is a process alert, which the server screen leaves to its own box", async () => {
+  const { alertsOf } = await import("../lib/view.mjs");
+  const alerts = alertsOf([], [{ name: "loop", stale: true }, { name: "watch", stale: false }], true);
+  assert.deepEqual(
+    alerts.map((a) => [a.kind ?? null, a.text]),
+    [
+      [null, "main 검사가 실패해 새 탐색을 멈췄습니다"],
+      ["process", "loop 프로세스가 멈춘 것 같습니다"],
+    ],
+  );
+});
+
+test("a watch that keeps failing stays on the server screen: its box only sees the timer, not the last run", async () => {
+  const { alertsOf } = await import("../lib/view.mjs");
+  const { watchProcess } = await import("../lib/web.mjs");
+  const at = Date.parse("2026-10-29T12:00:00.000Z");
+  const watch = watchProcess({ ranAt: new Date(at - 30 * 60_000).toISOString() }, false, at);
+  const alerts = alertsOf([], [watch], false);
+  assert.deepEqual(alerts.map((a) => [a.kind ?? null, a.text]), [[null, "watch 프로세스가 멈춘 것 같습니다"]]);
+  // The server screen drops only kind "process" (web/src/App.tsx).
+  assert.ok(alerts.filter((a) => a.kind !== "process").length >= 1);
+});

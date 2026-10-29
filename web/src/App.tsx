@@ -94,7 +94,8 @@ function Dashboard() {
         )
       ) : (
         <>
-          {overview.data && <AlertBanner alerts={overview.data.alerts} />}
+          {/* The server screen shows stopped services in its own box with how to restart them (#21). */}
+          {overview.data && <AlertBanner alerts={view === "server" ? overview.data.alerts.filter((a) => a.kind !== "process") : overview.data.alerts} />}
 
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
