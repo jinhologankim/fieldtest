@@ -200,6 +200,7 @@ export function ActionBar({ card, commands }: { card: Card; commands: Command[] 
                 size="sm"
                 // needs-human has no 진행: 수정 takes its filled look so 거절 never reads as the main button.
                 variant={action === "revise" && card.status === "needs-human" ? "default" : def.variant}
+                className={action === "reject" ? "premixed-reject-button" : undefined}
                 disabled={waiting || send.isPending}
                 onClick={() => setDialog(action)}
               >
