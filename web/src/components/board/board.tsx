@@ -153,6 +153,9 @@ export function Board({ overview, track }: { overview: Overview; track: Track })
   }, [filtered]);
 
   const filtering = query !== "" || severities.length > 0 || kind !== "all";
+  const counts = COLUMNS.map(({ key }) => (key === "exploring" ? (exploring ? 1 : 0) : (columns.get(key)?.length ?? 0)));
+  // On desktop an empty column takes less room, so the full ones fold their titles less (#23).
+  const cols = counts.map((n) => (n ? "minmax(0,1fr)" : "minmax(0,0.6fr)")).join(" ");
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -217,13 +220,14 @@ export function Board({ overview, track }: { overview: Overview; track: Track })
           variants={columnsIn}
           initial={reduce ? false : "hidden"}
           animate="show"
-          className="thin-scroll flex min-h-0 flex-1 snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-4 sm:snap-none sm:scroll-px-5 sm:px-5 lg:grid lg:grid-cols-5 lg:grid-rows-1"
+          className="thin-scroll flex min-h-0 flex-1 snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-4 sm:snap-none sm:scroll-px-5 sm:px-5 lg:grid lg:grid-cols-(--cols) lg:grid-rows-1"
+          style={{ "--cols": cols } as React.CSSProperties}
         >
-          {COLUMNS.map(({ key, label: base }) => {
+          {COLUMNS.map(({ key, label: base }, i) => {
             const label = key === "exploring" ? text.exploring : base;
             const all = columns.get(key) ?? [];
             const cards = key === "done" ? all.slice(0, doneShown) : all;
-            const count = key === "exploring" ? (exploring ? 1 : 0) : all.length;
+            const count = counts[i];
             return (
               <motion.section
                 variants={columnIn}

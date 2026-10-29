@@ -48,7 +48,7 @@ function ProcessDot({ process }: { process: ProcessInfo }) {
               )}
             />
           </span>
-          <span className="hidden sm:inline">{PROCESS_LABEL[process.name]}</span>
+          <span>{PROCESS_LABEL[process.name]}</span>
         </span>
       </TooltipTrigger>
       <TooltipContent>
@@ -189,7 +189,7 @@ export function TopBar({
         </div>
         {/* Room for loop, watch and 승인 대기 from the first paint, so they don't push in when the overview
             arrives (#14). */}
-        <div className="ml-auto flex min-w-[150px] items-center justify-end gap-1 sm:min-w-[244px] lg:ml-0">
+        <div className="ml-auto flex min-w-[220px] items-center justify-end gap-1 sm:min-w-[244px] lg:ml-0">
           {offline && (
             <Button variant="destructive" size="xs" onClick={onRetry}>
               <WifiOff />
