@@ -230,7 +230,7 @@
    `bg-foreground/8` and `text-foreground/70` both become solid --foreground (1:1) and the top tabs' amber mix
    becomes amber-500 (2.4:1 light, 1.2:1 dark), and `bg-destructive/N` becomes solid --destructive (1:1 on the
    거절 button). These elements get the colors color-mix() paints, pre-mixed and measured in Chromium
-   (#37, #45, #48, #51). Browsers with color-mix() skip this block. */
+   (#37, #45, #48, #51, #62). Browsers with color-mix() skip this block. */
 @supports not (color: color-mix(in lab, red, red)) {
   .premixed-tab-badge {
     background-color: #fff1da;
@@ -307,6 +307,21 @@
     .dark .premixed-offline-button:hover {
       background-color: #3b2222;
     }
+  }
+  /* Textarea focus ring (`focus-visible:ring-ring/50`) and dialog footer (`bg-muted/50`), #62: --ring and --muted at
+     the same 50% alpha color-mix() gives, so they stay see-through over whatever is behind them. Not on an
+     aria-invalid textarea, whose ring stays destructive. */
+  .premixed-focus-ring:focus-visible:not([aria-invalid="true"]) {
+    --tw-ring-color: rgb(161 161 161 / 50%);
+  }
+  .dark .premixed-focus-ring:focus-visible:not([aria-invalid="true"]) {
+    --tw-ring-color: rgb(115 115 115 / 50%);
+  }
+  .premixed-dialog-footer {
+    background-color: rgb(245 245 245 / 50%);
+  }
+  .dark .premixed-dialog-footer {
+    background-color: rgb(38 38 38 / 50%);
   }
   /* Server view's stopped-service box: `bg-destructive/5 border-destructive/30` on the page, #51. */
   .premixed-stall-box {
