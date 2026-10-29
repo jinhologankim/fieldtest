@@ -243,7 +243,32 @@ function UsageByKind({
 // "4%", "12.5%": the number the account reported, one decimal at most.
 const limitText = (n: number) => `${Number(n.toFixed(1))}%`;
 
+// Keeps the 초기화 line's place under a window with no numbers, so the card does not grow when they arrive.
+const resetSlot = (
+  <span aria-hidden className="invisible col-span-2 col-start-2 -mt-1 text-xs">
+    &nbsp;
+  </span>
+);
+
 function LimitRow({ account, label, w, now }: { account: string; label: string; w: AiLimitWindow; now: number }) {
+  // The plan has no window of this length: not a failed read, so no 미수집 and no bar.
+  if ("absent" in w) {
+    return (
+      <>
+        <span className="col-span-3 text-muted-foreground">{`${label} 한도 없음`}</span>
+        {resetSlot}
+      </>
+    );
+  }
+  if ("pending" in w) {
+    return (
+      <>
+        <span className="text-muted-foreground">{label}</span>
+        <span className="col-span-2 text-muted-foreground">확인 중</span>
+        {resetSlot}
+      </>
+    );
+  }
   if ("error" in w) {
     return (
       <>
