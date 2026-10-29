@@ -3,7 +3,7 @@ import { AnimatePresence, motion, stagger, useReducedMotion } from "motion/react
 import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { useServer, useSetAutoMerge, useSettings } from "@/api/client";
 import { useReopen } from "@/api/setup";
-import type { ServerCheckTime, ServerProcessGroup, ServerService, ServerStatus } from "@/api/types";
+import type { AiLimitAccount, AiLimitWindow, ServerCheckTime, ServerProcessGroup, ServerService, ServerStatus } from "@/api/types";
 import { ErrorState } from "@/components/error-state";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -42,7 +42,7 @@ function Metric({ title, value, unit, level = "ok", children }: { title: string;
     <motion.div variants={rise} className="h-full">
       <Card size="sm" className="h-full gap-3 px-4">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="text-sm text-muted-foreground">{title}</span>
+          <span className="shrink-0 text-sm text-muted-foreground">{title}</span>
           {unit && <span className="text-xs text-muted-foreground tabular-nums">{unit}</span>}
         </div>
         <div className={cn("text-3xl leading-none font-semibold tracking-tight", level !== "ok" && LEVEL_TEXT[level])}>
@@ -237,6 +237,65 @@ function UsageByKind({
         {fit < 1 && <p className="text-xs text-muted-foreground">합이 실제 사용량보다 큽니다. 여러 프로세스가 함께 쓰는 메모리를 각자 세기 때문입니다.</p>}
       </Card>
     </motion.div>
+  );
+}
+
+// "4%", "12.5%": the number the account reported, one decimal at most.
+const limitText = (n: number) => `${Number(n.toFixed(1))}%`;
+
+function LimitRow({ account, label, w, now }: { account: string; label: string; w: AiLimitWindow; now: number }) {
+  if ("error" in w) {
+    return (
+      <>
+        <span className="text-muted-foreground">{label}</span>
+        <span className="col-span-2 break-words">
+          <span className="font-medium">미수집</span>
+          <span className="text-muted-foreground"> · {w.error}</span>
+        </span>
+      </>
+    );
+  }
+  const level = usageLevel(w.percent);
+  return (
+    <>
+      <span className="text-muted-foreground">{label}</span>
+      <Meter percent={w.percent} className={LEVEL_FILL[level]} label={`${account} ${label} 한도 사용률`} />
+      <span className={cn("text-right font-medium tabular-nums", level !== "ok" && LEVEL_TEXT[level])}>{limitText(w.percent)}</span>
+      {w.resetsAt && <span className="col-span-2 col-start-2 -mt-1 text-xs text-muted-foreground">{relative(w.resetsAt, now)} 초기화</span>}
+    </>
+  );
+}
+
+// The AI subscriptions this install runs on: 5-hour and weekly limits on the same 0~100 bar and warning
+// steps as memory and disk. Each card says when its numbers were read; Claude's come from the loop's last
+// session, so an idle loop shows an older time rather than a guess.
+function AiLimits({ accounts }: { accounts: AiLimitAccount[] }) {
+  const now = useNow();
+  return (
+    <div className="grid gap-3 md:grid-cols-2">
+      {accounts.map((a) => (
+        <motion.div key={a.name} variants={rise}>
+          <Card size="sm" className="h-full gap-3 px-4">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="shrink-0 text-sm text-muted-foreground">{a.name} 한도</span>
+              {a.at && <span className="text-xs text-muted-foreground tabular-nums">{relative(a.at, now)} 갱신</span>}
+            </div>
+            {/* Both windows failed for one reason (no login, no session yet): said once. */}
+            {"error" in a.fiveHour && "error" in a.week && a.fiveHour.error === a.week.error ? (
+              <p className="text-sm break-words">
+                <span className="font-medium">미수집</span>
+                <span className="text-muted-foreground"> · {a.week.error}</span>
+              </p>
+            ) : (
+              <div className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2 text-sm">
+                <LimitRow account={a.name} label="5시간" w={a.fiveHour} now={now} />
+                <LimitRow account={a.name} label="주간" w={a.week} now={now} />
+              </div>
+            )}
+          </Card>
+        </motion.div>
+      ))}
+    </div>
   );
 }
 
@@ -470,6 +529,7 @@ export function ServerView() {
           </Metric>
         </div>
       </div>
+      <AiLimits accounts={s.limits} />
       <UsageByKind
         title="CPU를 쓰는 작업"
         groups={s.groups}
