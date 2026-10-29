@@ -14,5 +14,11 @@ export default defineConfig({
     // The server only accepts a 127.0.0.1 or localhost Host, so the proxy rewrites it.
     proxy: { "/api": { target: "http://127.0.0.1:4310", changeOrigin: true } },
   },
-  build: { chunkSizeWarningLimit: 1000 },
+  build: {
+    // Vite's default (baseline-widely-available) with Safari lowered to 15.4, the support floor (#59).
+    // Lowers class static-initialization blocks in the JS, and through cssTarget (which follows target) turns
+    // Tailwind's `@media (width>=…)` into `min-width` in the lightningcss-minified CSS.
+    target: ["chrome111", "edge111", "firefox114", "safari15.4", "ios15.4"],
+    chunkSizeWarningLimit: 1000,
+  },
 });
