@@ -79,10 +79,15 @@ netfilter-persistent save
 
 step "설치 설정 /etc/fieldtest/install.json"
 install -d -m 0755 /etc/fieldtest
+# Limits someone already set survive a rerun; a new install gets the defaults (setup/limits.sh).
+. "$TOOL/setup/limits.sh"
+LIMITS_JSON=$(jq -c '.limits // empty' /etc/fieldtest/install.json 2>/dev/null || true)
 jq -n --arg name "$NAME" --arg human "$HUMAN" --arg agent "$AGENT" --arg code "$TOOL" --arg data "$DATA" \
   --arg runtime "$RUNTIME" --arg mirror "$MIRROR" --arg approved "$APPROVED" --arg clone "$CLONE" \
-  '{name: $name, human: $human, agent: $agent, code: $code, data: $data, runtime: $runtime, mirror: $mirror, approved: $approved, clone: $clone, webPort: 4310}' \
+  --argjson limits "${LIMITS_JSON:-$LIMITS_DEFAULT}" \
+  '{name: $name, human: $human, agent: $agent, code: $code, data: $data, runtime: $runtime, mirror: $mirror, approved: $approved, clone: $clone, webPort: 4310, limits: $limits}' \
   > /etc/fieldtest/install.json
+LIMITS=$(service_limits /etc/fieldtest/install.json)
 
 step "디렉터리: 코드·승인(사람 소유), 데이터(에이전트 소유)"
 chown -R "$HUMAN":staff "$TOOL"
@@ -154,6 +159,7 @@ WorkingDirectory=$DATA
 ExecStart=/bin/bash $TOOL/setup/web-run.sh
 Restart=always
 RestartSec=10
+$LIMITS
 StandardOutput=append:$DATA/run/web.log
 StandardError=append:$DATA/run/web.log
 
