@@ -73,42 +73,48 @@ function Dashboard() {
           if (next !== "log") setSub(null);
         }}
       />
-      {overview.data && <AlertBanner alerts={overview.data.alerts} />}
+      {/* Nothing below the header until the first overview: the alert banner would land above it and
+          push the whole board down (#14). The skeleton is replaced, not moved. */}
+      {overview.isPending ? (
+        board && <BoardSkeleton />
+      ) : (
+        <>
+          {overview.data && <AlertBanner alerts={overview.data.alerts} />}
 
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={view}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0, transition: { duration: 0.2, ease: "easeOut" } }}
-          exit={{ opacity: 0, transition: { duration: 0.12, ease: "easeIn" } }}
-          className="flex min-h-0 flex-1 flex-col"
-        >
-          {board &&
-            (overview.data ? (
-              <Board overview={overview.data} track={view === "add" ? "improve" : "fix"} />
-            ) : overview.isError ? (
-              <div className="p-4 sm:p-5">
-                <ErrorState
-                  title="QA 서버에 연결하지 못했습니다"
-                  error={overview.error}
-                  onRetry={() => overview.refetch()}
-                  retrying={overview.isFetching}
-                />
-              </div>
-            ) : (
-              <BoardSkeleton />
-            ))}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={view}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0, transition: { duration: 0.2, ease: "easeOut" } }}
+              exit={{ opacity: 0, transition: { duration: 0.12, ease: "easeIn" } }}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              {board &&
+                (overview.data ? (
+                  <Board overview={overview.data} track={view === "add" ? "improve" : "fix"} />
+                ) : (
+                  <div className="p-4 sm:p-5">
+                    <ErrorState
+                      title="QA 서버에 연결하지 못했습니다"
+                      error={overview.error}
+                      onRetry={() => overview.refetch()}
+                      retrying={overview.isFetching}
+                    />
+                  </div>
+                ))}
 
-          {!board && (
-            <main className="thin-scroll min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
-              <div className={view === "log" && sub === "logs" ? "flex h-full flex-col p-4 sm:p-5" : "mx-auto max-w-6xl p-4 sm:p-5"}>
-                {view === "log" && <LogTab sub={sub} onSub={(next) => setSub(next === "commands" ? null : next)} />}
-                {view === "server" && <ServerView />}
-              </div>
-            </main>
-          )}
-        </motion.div>
-      </AnimatePresence>
+              {!board && (
+                <main className="thin-scroll min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+                  <div className={view === "log" && sub === "logs" ? "flex h-full flex-col p-4 sm:p-5" : "mx-auto max-w-6xl p-4 sm:p-5"}>
+                    {view === "log" && <LogTab sub={sub} onSub={(next) => setSub(next === "commands" ? null : next)} />}
+                    {view === "server" && <ServerView />}
+                  </div>
+                </main>
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </>
+      )}
 
       <TicketSheet />
     </div>

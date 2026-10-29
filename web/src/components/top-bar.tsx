@@ -184,10 +184,12 @@ export function TopBar({
           </span>
           <span className="text-[15px] font-semibold tracking-tight">fieldtest</span>
         </div>
-        <div className="order-last w-full min-w-0 lg:order-none lg:w-auto lg:flex-1">
+        <div className="order-last min-h-5 w-full min-w-0 lg:order-none lg:w-auto lg:flex-1">
           {overview && <LoopLine loop={overview.loop} />}
         </div>
-        <div className="ml-auto flex items-center gap-1 lg:ml-0">
+        {/* Room for loop, watch and 승인 대기 from the first paint, so they don't push in when the overview
+            arrives (#14). */}
+        <div className="ml-auto flex min-w-[150px] items-center justify-end gap-1 sm:min-w-[244px] lg:ml-0">
           {offline && (
             <Button variant="destructive" size="xs" onClick={onRetry}>
               <WifiOff />
@@ -214,21 +216,26 @@ export function TopBar({
               return (
                 <TabsTrigger key={v.key} value={v.key} className="px-2.5 after:hidden">
                   {v.label}
-                  <AnimatePresence initial={false}>
-                    {count > 0 && (
-                      <motion.span
-                        key="count"
-                        initial={{ opacity: 0, scale: 0.6 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.6 }}
-                        transition={{ type: "spring", visualDuration: 0.2, bounce: 0 }}
-                        aria-label={`결정할 티켓 ${count}개`}
-                        className="rounded-full bg-amber-500/15 px-1.5 text-[11px] leading-[18px] font-semibold text-warn tabular-nums"
-                      >
-                        {count}
-                      </motion.span>
-                    )}
-                  </AnimatePresence>
+                  {/* The count's slot is there even at 0, so a count that appears doesn't push the tabs aside. */}
+                  {v.track && (
+                    <span className="inline-flex min-w-[19px] justify-center">
+                      <AnimatePresence initial={false}>
+                        {count > 0 && (
+                          <motion.span
+                            key="count"
+                            initial={{ opacity: 0, scale: 0.6 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.6 }}
+                            transition={{ type: "spring", visualDuration: 0.2, bounce: 0 }}
+                            aria-label={`결정할 티켓 ${count}개`}
+                            className="rounded-full bg-amber-500/15 px-1.5 text-[11px] leading-[18px] font-semibold text-warn tabular-nums"
+                          >
+                            {count}
+                          </motion.span>
+                        )}
+                      </AnimatePresence>
+                    </span>
+                  )}
                   {/* One underline that slides to the selected tab (shared layout). */}
                   {view === v.key && (
                     <motion.span

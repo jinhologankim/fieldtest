@@ -379,6 +379,8 @@ function ServerSkeleton() {
 export function ServerView() {
   const [live, setLive] = useState(true);
   const server = useServer(live);
+  // 자동 머지 has its own request; waiting for it keeps its card from landing on top of the metrics (#14).
+  const settings = useSettings();
   const reduce = useReducedMotion();
   const s = server.data;
   const history: (Sample | null)[] = useMemo(() => (s ? record(s) : []), [s]);
@@ -390,6 +392,7 @@ export function ServerView() {
       <ServerSkeleton />
     );
   }
+  if (settings.isPending) return <ServerSkeleton />;
 
   const memUsed = s.memory.totalBytes - s.memory.availableBytes;
   const memPct = percentOf(memUsed, s.memory.totalBytes);
