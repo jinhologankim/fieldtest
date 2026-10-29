@@ -52,7 +52,7 @@ const paint = (cls, prefix, under) => {
   return m[2] ? over(token(m[1]), Number(m[2]) / 100, under) : token(m[1]);
 };
 
-const chipClass = board.match(/className="(rounded-full [^"]*tabular-nums)"/)[1];
+const chipClass = board.match(/className="(rounded-full [^"]*tabular-nums[^"]*)"/)[1];
 const boardBg = token("board");
 const chipBg = paint(chipClass, "bg", boardBg);
 
@@ -139,4 +139,42 @@ test("without color-mix(), the muted badges paint what color-mix() paints (withi
   near(premixed(".premixed-muted-badge", "background-color"), lightBg, "light background");
   near(premixed(".premixed-muted-badge", "color"), lightFg, "light text");
   near(premixed(".dark .premixed-muted-badge", "background-color"), over(darkToken("foreground"), 0.08, darkToken("popover")), "dark background");
+});
+
+// Same fallback for the board column count chip (`bg-foreground/8 text-foreground/70` on bg-board) and the
+// attempts tab severity chip (`bg-foreground/8`, text stays --foreground, on the sheet), issue #48.
+const severityClass = attemptsTab.match(/<span className="([^"]*)">\s*\{finding\.severity\}/)[1];
+
+for (const [name, cls, premix] of [
+  ["board column count chip", chipClass, "premixed-count-chip"],
+  ["attempts tab severity chip", severityClass, "premixed-severity-chip"],
+]) {
+  test(`${name} carries ${premix} for browsers without color-mix()`, () => {
+    assert.match(cls, new RegExp(`(?:^|\\s)${premix}(?=\\s|$)`));
+  });
+}
+
+const chipFallbacks = [
+  ["light", "board column count chip", () => premixed(".premixed-count-chip", "color"), () => premixed(".premixed-count-chip", "background-color")],
+  ["dark", "board column count chip", () => premixed(".dark .premixed-count-chip", "color"), () => premixed(".dark .premixed-count-chip", "background-color")],
+  ["light", "attempts tab severity chip", () => token("foreground"), () => premixed(".premixed-severity-chip", "background-color")],
+  ["dark", "attempts tab severity chip", () => darkToken("foreground"), () => premixed(".dark .premixed-severity-chip", "background-color")],
+];
+for (const [theme, name, fg, bg] of chipFallbacks) {
+  test(`without color-mix(), ${theme} theme: ${name} keeps 4.5:1`, () => {
+    const ratio = contrast(fg(), bg());
+    assert.ok(ratio >= 4.5, `${name} is ${ratio.toFixed(2)}:1`);
+  });
+}
+
+// The pre-mixed chip colors are what color-mix() paints in both themes, not a new design.
+test("without color-mix(), the count and severity chips paint what color-mix() paints (within one 8-bit step)", () => {
+  const near = (got, want, what) =>
+    assert.ok(got.every((v, i) => Math.abs(v - want[i]) * 255 <= 1), `${what}: ${got.map((v) => Math.round(v * 255))} vs ${want.map((v) => Math.round(v * 255))}`);
+  for (const [theme, sel, tok] of [["light", "", token], ["dark", ".dark ", darkToken]]) {
+    const chipMix = over(tok("foreground"), 0.08, tok("board"));
+    near(premixed(`${sel}.premixed-count-chip`, "background-color"), chipMix, `${theme} count chip background`);
+    near(premixed(`${sel}.premixed-count-chip`, "color"), over(tok("foreground"), 0.7, chipMix), `${theme} count chip text`);
+    near(premixed(`${sel}.premixed-severity-chip`, "background-color"), over(tok("foreground"), 0.08, tok("popover")), `${theme} severity chip background`);
+  }
 });

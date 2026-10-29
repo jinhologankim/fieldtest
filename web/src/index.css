@@ -227,7 +227,7 @@
 /* Browsers without color-mix() (Safari 15.4–16.1) keep only Tailwind's fallback, the color at full strength:
    `bg-foreground/8` and `text-foreground/70` both become solid --foreground (1:1) and the top tabs' amber mix
    becomes amber-500 (2.4:1 light, 1.2:1 dark). These badges get the colors color-mix() paints, pre-mixed and
-   measured in Chromium (#37, #45). Browsers with color-mix() skip this block. */
+   measured in Chromium (#37, #45, #48). Browsers with color-mix() skip this block. */
 @supports not (color: color-mix(in lab, red, red)) {
   .premixed-tab-badge {
     background-color: #fff1da;
@@ -243,5 +243,21 @@
   .dark .premixed-muted-badge {
     background-color: #292929;
     color: var(--muted-foreground);
+  }
+  /* Board column count chip: `bg-foreground/8 text-foreground/70` on the column (bg-board), #48. */
+  .premixed-count-chip {
+    background-color: #e3e4e5;
+    color: #4b4b4b;
+  }
+  .dark .premixed-count-chip {
+    background-color: #222324;
+    color: #b9b9b9;
+  }
+  /* Attempts tab severity chip: `bg-foreground/8` on the sheet; its text is --foreground on both paths, #48. */
+  .premixed-severity-chip {
+    background-color: #ececec;
+  }
+  .dark .premixed-severity-chip {
+    background-color: #292929;
   }
 }
