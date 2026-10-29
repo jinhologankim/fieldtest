@@ -232,7 +232,7 @@ export function TopBar({
                             // scrolls under it would otherwise show through and drop the text below 4.5:1 (#35).
                             // 14% in lab paints within a step of the old tint (#fff0d9 → #fff1da); srgb 15%
                             // loses blue (#fff0d0, 4.58:1) because amber-500 is outside sRGB.
-                            className="rounded-full bg-[color-mix(in_lab,var(--color-amber-500)_14%,var(--background))] px-1.5 text-[11px] leading-[18px] font-semibold text-warn tabular-nums"
+                            className="rounded-full bg-[color-mix(in_lab,var(--color-amber-500)_14%,var(--background))] px-1.5 text-[11px] leading-[18px] font-semibold text-warn tabular-nums premixed-tab-badge"
                           >
                             {count}
                           </motion.span>
