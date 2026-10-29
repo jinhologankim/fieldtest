@@ -85,7 +85,7 @@ function ServiceAlerts({ services }: { services: ServerService[] }) {
     <AnimatePresence initial={false}>
       {down.length > 0 && (
         <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
-          <div role="alert" className="flex flex-col gap-1 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm">
+          <div role="alert" className="flex flex-col gap-1 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm premixed-stall-box">
             <p className="font-medium">멈춘 서비스 {down.length}개를 서버에서 다시 시작하세요</p>
             <code className="mb-1 font-mono text-xs text-muted-foreground">
               systemctl --user restart

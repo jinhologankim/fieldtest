@@ -226,8 +226,9 @@
 }
 /* Browsers without color-mix() (Safari 15.4–16.1) keep only Tailwind's fallback, the color at full strength:
    `bg-foreground/8` and `text-foreground/70` both become solid --foreground (1:1) and the top tabs' amber mix
-   becomes amber-500 (2.4:1 light, 1.2:1 dark). These badges get the colors color-mix() paints, pre-mixed and
-   measured in Chromium (#37, #45, #48). Browsers with color-mix() skip this block. */
+   becomes amber-500 (2.4:1 light, 1.2:1 dark), and `bg-destructive/N` becomes solid --destructive (1:1 on the
+   거절 button). These elements get the colors color-mix() paints, pre-mixed and measured in Chromium
+   (#37, #45, #48, #51). Browsers with color-mix() skip this block. */
 @supports not (color: color-mix(in lab, red, red)) {
   .premixed-tab-badge {
     background-color: #fff1da;
@@ -259,5 +260,30 @@
   }
   .dark .premixed-severity-chip {
     background-color: #292929;
+  }
+  /* 거절 button: `variant="destructive"` (bg-destructive/10, hover /15; dark /15, /20) on the sheet. Its text is
+     --destructive on both paths, #51. Hover sits in `@media (hover: hover)` like Tailwind's `hover:`. */
+  .premixed-reject-button {
+    background-color: #f8e5e6;
+  }
+  .dark .premixed-reject-button {
+    background-color: #3a2827;
+  }
+  @media (hover: hover) {
+    .premixed-reject-button:hover {
+      background-color: #f6d9da;
+    }
+    .dark .premixed-reject-button:hover {
+      background-color: #462d2d;
+    }
+  }
+  /* Server view's stopped-service box: `bg-destructive/5 border-destructive/30` on the page, #51. */
+  .premixed-stall-box {
+    background-color: #fcf2f2;
+    border-color: #eaa9ab;
+  }
+  .dark .premixed-stall-box {
+    background-color: #161010;
+    border-color: #5d3433;
   }
 }
