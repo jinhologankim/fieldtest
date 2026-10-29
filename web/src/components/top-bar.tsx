@@ -228,7 +228,11 @@ export function TopBar({
                             exit={{ opacity: 0, scale: 0.6 }}
                             transition={{ type: "spring", visualDuration: 0.2, bounce: 0 }}
                             aria-label={`결정할 티켓 ${count}개`}
-                            className="rounded-full bg-amber-500/15 px-1.5 text-[11px] leading-[18px] font-semibold text-warn tabular-nums"
+                            // The old amber-500/15 tint mixed opaque: the header is translucent, so whatever
+                            // scrolls under it would otherwise show through and drop the text below 4.5:1 (#35).
+                            // 14% in lab paints within a step of the old tint (#fff0d9 → #fff1da); srgb 15%
+                            // loses blue (#fff0d0, 4.58:1) because amber-500 is outside sRGB.
+                            className="rounded-full bg-[color-mix(in_lab,var(--color-amber-500)_14%,var(--background))] px-1.5 text-[11px] leading-[18px] font-semibold text-warn tabular-nums"
                           >
                             {count}
                           </motion.span>
