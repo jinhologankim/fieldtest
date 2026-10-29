@@ -227,6 +227,10 @@ test("without color-mix(), the 거절 button and stopped-service box paint what 
     near(premixed(`${sel}.premixed-reject-button:hover`, "background-color"), over(red, alpha(destructiveClass, `${dark}hover:bg`), tok("popover")), `${theme} 거절 hover background`);
     const box = over(red, alpha(stallClass, "bg"), tok("background"));
     near(premixed(`${sel}.premixed-stall-box`, "background-color"), box, `${theme} stopped-service box background`);
-    near(premixed(`${sel}.premixed-stall-box`, "border-color"), over(red, alpha(stallClass, "border"), box), `${theme} stopped-service box border`);
+    // The border paints over the box's background as the browser stores it, and with its alpha, in 8 bits
+    // (30% → 77/255); over the exact mix the model drifts just past one step from what Chromium paints.
+    const boxPainted = premixed(`${sel}.premixed-stall-box`, "background-color");
+    const borderAlpha = Math.round(alpha(stallClass, "border") * 255) / 255;
+    near(premixed(`${sel}.premixed-stall-box`, "border-color"), over(red, borderAlpha, boxPainted), `${theme} stopped-service box border`);
   }
 });
