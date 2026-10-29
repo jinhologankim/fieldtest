@@ -106,6 +106,10 @@ sudo -iu fieldtest fieldtest update --now
 - 에이전트 계정(`fieldtest-agent`): Claude·Codex 로그인, 루프, rootless Docker. GitHub에 쓸 수 없고, 사람 소유
   미러에서만 읽고, 승인된 실행 지침을 바꿀 수 없다. 인스턴스 메타데이터(IAM 자격 증명)에 접근하지 못한다.
 - 코드 `/srv/fieldtest/code`, 데이터 `/srv/fieldtest/data`, 설정 `/etc/fieldtest/install.json`.
+- 머지 전 판정(선택): `install.json`에 `"mergeRequires": [{ "marker": "verdict gate=APPROVE", "authors": ["<리뷰 계정>"] }]`를
+  두면, 사람 머지와 자동 머지 모두 head push 뒤 `authors`가 단 PR 댓글 중 그 종류(`verdict gate=`)의 가장 늦은 판정이
+  마지막 줄 `<!-- verdict gate=APPROVE … sha=<지금 head 40자> -->`일 때만 머지하고, 그 전에는 '판정 대기'로 기다린다.
+  `authors`가 없으면 저장소 OWNER·MEMBER·COLLABORATOR의 댓글만 본다.
 
 ## 검사
 
