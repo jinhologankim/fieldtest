@@ -28,9 +28,28 @@ const TABS = [
 
 type TabKey = (typeof TABS)[number]["key"];
 
+// lib/view.mjs blockedOf's text for a needs-human ticket that has no reason of its own.
+const NO_REASON = "판단이 필요합니다";
+
+// Why a needs-human ticket stopped, from what the detail already carries: its stated reason, else the
+// check that failed in its last attempt. Null when neither says more than the stage does.
+function stopReason(detail: TicketDetail) {
+  const text = detail.card.blocked?.text;
+  if (text && text !== NO_REASON) return text;
+  const failed = detail.attempts.at(-1)?.gate?.find((s) => !s.ok);
+  if (!failed) return null;
+  return `마지막 시도의 ${failed.name} 검사가 실패했습니다${failed.detail ? `: ${failed.detail}` : ""}`;
+}
+
+// 요약 has nothing to show without a summary card, notes or advice; open on the ticket text then.
+function firstTab(detail: TicketDetail): TabKey {
+  return detail.summary || detail.notes.length > 0 || detail.card.reviseAdvice ? "summary" : "raw";
+}
+
 function Header({ detail }: { detail: TicketDetail }) {
   const now = useNow();
   const { card } = detail;
+  const decide = card.status === "needs-human";
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-1.5 pr-8">
@@ -70,9 +89,11 @@ function Header({ detail }: { detail: TicketDetail }) {
       {card.blocked && (
         // The same reason often shows in full as a note in 요약; keep the header short then.
         <BlockedLine
-          blocked={card.blocked}
+          blocked={decide ? { ...card.blocked, text: stopReason(detail) ?? NO_REASON } : card.blocked}
           clamp={detail.notes.some((n) => n.text.includes(card.blocked?.text ?? "") || card.blocked?.text.includes(n.text))}
-        />
+        >
+          {decide && <p className="mt-1">수정 지시를 주면 처음부터 다시 구현합니다. 고치지 않을 거면 거절하세요.</p>}
+        </BlockedLine>
       )}
     </div>
   );
@@ -126,7 +147,9 @@ function Body({ detail, tab, onTab }: { detail: TicketDetail; tab: TabKey; onTab
 
 function Loaded({ id }: { id: string }) {
   const query = useTicket(id);
-  const [tab, setTab] = useState<TabKey>("summary");
+  // Null until the ticket loads: the first tab depends on what it has, then stays put across refetches.
+  const [tab, setTab] = useState<TabKey | null>(null);
+  if (tab === null && query.data) setTab(firstTab(query.data));
 
   if (query.isPending) {
     return (
@@ -162,7 +185,7 @@ function Loaded({ id }: { id: string }) {
           <p className="text-xs text-amber-700 dark:text-amber-400">갱신 실패: {query.error.message}. 마지막으로 읽은 내용입니다.</p>
         )}
       </SheetHeader>
-      <Body detail={detail} tab={tab} onTab={setTab} />
+      <Body detail={detail} tab={tab ?? firstTab(detail)} onTab={setTab} />
     </div>
   );
 }
