@@ -82,9 +82,11 @@
     --board: oklch(0.975 0.002 260);
     --glow: oklch(0.66 0.19 256);
     --glow-2: oklch(0.7 0.2 305);
-    /* Status text and icons: green-700 and amber-700 keep 4.5:1 on white (amber-500 is 2.15:1). */
+    /* Status text and icons: green-700 and amber-700 keep 4.5:1 on white (amber-500 is 2.15:1).
+       --warn is amber-700 a hair darker (L 0.555 → 0.55) so it also keeps 4.5:1 on the top tabs'
+       amber-500/15 count badge (4.48 → 4.6:1). */
     --ok: oklch(0.527 0.154 150.069);
-    --warn: oklch(0.555 0.163 48.998);
+    --warn: oklch(0.55 0.163 48.998);
     --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
     --sidebar-primary: oklch(0.205 0 0);
