@@ -312,6 +312,16 @@ export interface ServerCheckTime {
   medianLoad: number | null;
 }
 
+// One limit window of an AI subscription. A window that could not be read has its reason, never a 0.
+export type AiLimitWindow = { percent: number; resetsAt: string | null } | { error: string };
+
+export interface AiLimitAccount {
+  name: string; // Claude, Codex
+  at: string | null; // when the numbers were read; null when nothing was
+  fiveHour: AiLimitWindow;
+  week: AiLimitWindow;
+}
+
 export interface ServerStatus {
   at: string;
   host: {
@@ -329,6 +339,7 @@ export interface ServerStatus {
   slack: boolean; // false: Slack was skipped in the wizard
   version: { current: string | null; waiting: string | null };
   checks: ServerCheckTime[];
+  limits: AiLimitAccount[];
   groups: ServerProcessGroup[];
   top: ServerProcess[];
 }
