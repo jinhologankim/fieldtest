@@ -9,6 +9,7 @@ set -euo pipefail
 # agent, which shares the staff group.
 umask 022
 . "$(dirname "$0")/lib.sh"
+. "$(dirname "$0")/limits.sh"
 cd "$DATA"
 AGENT_HOME=$(getent passwd "$AGENT" | cut -d: -f6)
 AS_AGENT=(sudo -n -u "$AGENT" -H env COREPACK_ENABLE_DOWNLOAD_PROMPT=0 GIT_TERMINAL_PROMPT=0 "PATH=$RUNTIME/node/bin:$AGENT_HOME/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin")
@@ -70,6 +71,8 @@ case "${1:-start}" in
     ;;
 esac
 
+# Wrong limits stop here, before anything is installed.
+LIMITS=$(service_limits "$INSTALL")
 RECIPE=$APPROVED/recipe/recipe.json
 [ -s "$RECIPE" ] || { echo "승인된 실행 지침($RECIPE)이 없다. 설치 마법사에서 레포를 고르고 실행 지침을 승인한다." >&2; exit 1; }
 BASE=$(jq -r .baseBranch "$RECIPE")
@@ -102,6 +105,7 @@ ExecStart=/usr/bin/sudo -n -u $AGENT -H /bin/bash $TOOL/setup/agent-run.sh
 Restart=always
 RestartSec=60
 LimitNOFILE=65536
+$LIMITS
 StandardOutput=append:$DATA/run/loop.log
 StandardError=append:$DATA/run/loop.log
 
@@ -180,6 +184,7 @@ WorkingDirectory=$DATA
 ExecStart=/bin/bash $TOOL/setup/web-run.sh
 Restart=always
 RestartSec=30
+$LIMITS
 StandardOutput=append:$DATA/run/web.log
 StandardError=append:$DATA/run/web.log
 
