@@ -100,7 +100,18 @@ export function GroupChip({ group }: { group: NonNullable<Card["group"]> }) {
   );
 }
 
-export function BlockedLine({ blocked, clamp = false, className }: { blocked: Blocked; clamp?: boolean; className?: string }) {
+export function BlockedLine({
+  blocked,
+  clamp = false,
+  className,
+  children,
+}: {
+  blocked: Blocked;
+  clamp?: boolean;
+  className?: string;
+  // A line under the reason that clamp never cuts, e.g. what to do next.
+  children?: React.ReactNode;
+}) {
   const now = useNow();
   const error = blocked.tone === "error";
   const Icon = error ? OctagonAlert : AlertTriangle;
@@ -115,17 +126,20 @@ export function BlockedLine({ blocked, clamp = false, className }: { blocked: Bl
       )}
     >
       <Icon className="mt-px size-3.5 shrink-0" />
-      <div className={cn("min-w-0 flex-1", clamp && "line-clamp-3")}>
-        {blocked.repeat && (
-          <span className="mr-1.5 inline-flex items-center gap-0.5 rounded bg-red-600 px-1 py-px align-[1px] text-[10px] font-semibold text-white dark:bg-red-500">
-            <Repeat className="size-2.5" />
-            반복 실패 ×{blocked.repeat.count}
-          </span>
-        )}
-        <span className="break-words whitespace-pre-wrap">{blocked.text}</span>
-        {blocked.repeat && (
-          <span className="ml-1 whitespace-nowrap opacity-75">· 마지막 {relative(blocked.repeat.last, now)}</span>
-        )}
+      <div className="min-w-0 flex-1">
+        <div className={cn(clamp && "line-clamp-3")}>
+          {blocked.repeat && (
+            <span className="mr-1.5 inline-flex items-center gap-0.5 rounded bg-red-600 px-1 py-px align-[1px] text-[10px] font-semibold text-white dark:bg-red-500">
+              <Repeat className="size-2.5" />
+              반복 실패 ×{blocked.repeat.count}
+            </span>
+          )}
+          <span className="break-words whitespace-pre-wrap">{blocked.text}</span>
+          {blocked.repeat && (
+            <span className="ml-1 whitespace-nowrap opacity-75">· 마지막 {relative(blocked.repeat.last, now)}</span>
+          )}
+        </div>
+        {children}
       </div>
     </div>
   );
