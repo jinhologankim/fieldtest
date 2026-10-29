@@ -11,8 +11,15 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
+// A needs-human ticket's reason already leads the header's red box; 요약 does not repeat it.
+export function summaryNotes(detail: TicketDetail) {
+  if (detail.card.status !== "needs-human") return detail.notes;
+  return detail.notes.filter((n) => n.label !== "판단이 필요한 이유");
+}
+
 export function SummaryTab({ detail }: { detail: TicketDetail }) {
-  const { summary, notes, card } = detail;
+  const { summary, card } = detail;
+  const notes = summaryNotes(detail);
   return (
     <div className="space-y-5">
       {card.reviseAdvice && (

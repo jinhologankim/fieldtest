@@ -15,7 +15,7 @@ import { ActionBar } from "./actions";
 import { AttemptsTab } from "./attempts-tab";
 import { PrTab } from "./pr-tab";
 import { ShotRows } from "./shots";
-import { SummaryTab } from "./summary-tab";
+import { SummaryTab, summaryNotes } from "./summary-tab";
 
 const TABS = [
   { key: "summary", label: "요약" },
@@ -43,7 +43,7 @@ function stopReason(detail: TicketDetail) {
 
 // 요약 has nothing to show without a summary card, notes or advice; open on the ticket text then.
 function firstTab(detail: TicketDetail): TabKey {
-  return detail.summary || detail.notes.length > 0 || detail.card.reviseAdvice ? "summary" : "raw";
+  return detail.summary || summaryNotes(detail).length > 0 || detail.card.reviseAdvice ? "summary" : "raw";
 }
 
 function Header({ detail }: { detail: TicketDetail }) {
@@ -90,9 +90,15 @@ function Header({ detail }: { detail: TicketDetail }) {
         // The same reason often shows in full as a note in 요약; keep the header short then.
         <BlockedLine
           blocked={decide ? { ...card.blocked, text: stopReason(detail) ?? NO_REASON } : card.blocked}
-          clamp={detail.notes.some((n) => n.text.includes(card.blocked?.text ?? "") || card.blocked?.text.includes(n.text))}
+          clamp={summaryNotes(detail).some((n) => n.text.includes(card.blocked?.text ?? "") || card.blocked?.text.includes(n.text))}
         >
-          {decide && <p className="mt-1">수정 지시를 주면 처음부터 다시 구현합니다. 고치지 않을 거면 거절하세요.</p>}
+          {decide && (
+            <p className="mt-1">
+              {card.queued
+                ? `${card.queued.verb} 요청을 접수했습니다. watch가 처리할 때까지 다른 명령은 보낼 수 없습니다.`
+                : "수정 지시를 주면 처음부터 다시 구현합니다. 고치지 않을 거면 거절하세요."}
+            </p>
+          )}
         </BlockedLine>
       )}
     </div>
