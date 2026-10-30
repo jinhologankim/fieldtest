@@ -81,6 +81,7 @@ before(async () => {
       if (m) ok(m[1]);
     });
     chrome.on("exit", (code) => fail(new Error(`브라우저가 끝났다 (${code}): ${err}`)));
+    chrome.on("error", (e) => fail(new Error(`브라우저를 띄우지 못했다 (${CHROME}): ${e.message}`)));
   });
   ws = new WebSocket(url);
   ws.onmessage = ({ data }) => {
@@ -91,7 +92,7 @@ before(async () => {
     msg.error ? p.fail(new Error(msg.error.message)) : p.ok(msg.result);
   };
   await new Promise((ok) => (ws.onopen = ok));
-});
+}, { timeout: 20_000 });
 
 after(() => {
   ws?.close();
