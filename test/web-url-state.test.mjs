@@ -3,19 +3,22 @@
 // the DevTools protocol as web-cls.test.mjs; skips when there is no built web/dist or no browser (CHROME=...).
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { isDeepStrictEqual } from "node:util";
 
 const DIST = new URL("../web/dist/index.html", import.meta.url).pathname;
 const which = (name) => spawnSync("sh", ["-c", `command -v ${name}`], { encoding: "utf8" }).stdout.trim();
 const CHROME = process.env.CHROME || which("google-chrome") || which("chromium");
 const skip = !existsSync(DIST) ? "web/dist가 없다 (cd web && npm run build)" : !CHROME ? "브라우저가 없다 (CHROME=...)" : false;
 
-process.env.HOME = mkdtempSync(join(tmpdir(), "uq-url-home-"));
-process.env.FIELDTEST_DATA = mkdtempSync(join(tmpdir(), "uq-url-"));
+const temps = [];
+const temp = (prefix) => temps[temps.push(mkdtempSync(join(tmpdir(), prefix))) - 1];
+process.env.HOME = temp("uq-url-home-");
+process.env.FIELDTEST_DATA = temp("uq-url-");
 const { useFixtureRecipe } = await import("./helpers/recipe.mjs");
 useFixtureRecipe();
 const { handler } = await import("../lib/web.mjs");
@@ -46,7 +49,7 @@ before(async () => {
   base = `http://127.0.0.1:${server.address().port}`;
 
   chrome = spawn(CHROME, ["--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--remote-debugging-port=0",
-    `--user-data-dir=${mkdtempSync(join(tmpdir(), "uq-url-chrome-"))}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+    `--user-data-dir=${temp("uq-url-chrome-")}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"], detached: true });
   const url = await new Promise((ok, fail) => {
     let err = "";
     chrome.stderr.on("data", (d) => {
@@ -67,10 +70,21 @@ before(async () => {
   await new Promise((ok) => (ws.onopen = ok));
 });
 
-after(() => {
+after(async () => {
   ws?.close();
-  chrome?.kill();
+  if (chrome && chrome.exitCode === null) {
+    chrome.kill();
+    await new Promise((ok) => chrome.once("exit", ok));
+  }
+  // Chrome's helper processes share its process group (detached above) and can still be writing the profile
+  // after it exits; end them and wait up to 10s until the group is gone before removing the profile.
+  if (chrome) {
+    const alive = () => { try { process.kill(-chrome.pid, 0); return true; } catch { return false; } };
+    if (alive()) try { process.kill(-chrome.pid, "SIGTERM"); } catch {}
+    for (const end = Date.now() + 10_000; alive() && Date.now() < end; ) await wait(100);
+  }
   server?.close();
+  for (const dir of temps) rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
 
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -78,6 +92,9 @@ const SEARCH = `document.querySelector("[aria-label='티켓 검색']")`;
 // Ids of the cards on the board, in DOM order.
 const CARDS = `[...document.querySelectorAll("[role=button][aria-label^='QA-']")].map((c) => c.getAttribute("aria-label").split(" ")[0])`;
 const DIALOG = `!!document.querySelector("[role=dialog]")`;
+const URL_NOW = "location.pathname + location.search";
+const PARAMS = "Object.fromEntries(new URLSearchParams(location.search))";
+const VALUE = `${SEARCH}.value`;
 
 // A tab on path at 1440 that stays open for the steps of one test; the board is up when it returns.
 async function open(path) {
@@ -87,27 +104,32 @@ async function open(path) {
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }, sessionId);
   const ev = async (expression) =>
     (await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }, sessionId)).result.value;
-  const until = async (expression, ms = 8000) => {
-    for (const end = Date.now() + ms; Date.now() < end; await wait(100)) if (await ev(expression)) return;
-    assert.fail(`기다려도 참이 안 됨: ${expression}`);
+  // A loaded server can take seconds to draw or to update the URL, so re-read every 100ms until expression gives
+  // expected, and after 10s fail with the last value read, instead of reading once after a fixed wait.
+  const expect = async (expression, expected) => {
+    for (const end = Date.now() + 10_000; ; await wait(100)) {
+      const value = await ev(expression);
+      if (isDeepStrictEqual(value, expected)) return;
+      if (Date.now() >= end) {
+        assert.deepEqual(value, expected, `10초 동안 기다려도 ${JSON.stringify(expected)}가 아니다 (마지막 값: ${JSON.stringify(value)}): ${expression}`);
+      }
+    }
   };
-  const ready = async () => {
-    await until(`!!${SEARCH} && ${CARDS}.length > 0`);
-    await wait(500);
-  };
+  const until = (expression) => expect(`!!(${expression})`, true);
+  // window.stale marks the page before a reload, so the old page isn't taken for the reloaded one.
+  const ready = () => until(`!window.stale && !!${SEARCH} && ${CARDS}.length > 0`);
   const tab = {
     ev,
+    expect,
     until,
-    url: () => ev("location.pathname + location.search"),
-    params: () => ev("Object.fromEntries(new URLSearchParams(location.search))"),
-    // One keystroke at a time into the search box, like a person typing.
+    // One keystroke at a time into the search box, like a person typing. The 30ms between keys is typing speed,
+    // not a wait for the page, so it stays; what typing changes is read with expect().
     type: async (text) => {
       await ev(`${SEARCH}.focus()`);
       for (const ch of text) {
         await send("Input.insertText", { text: ch }, sessionId);
         await wait(30);
       }
-      await wait(300);
     },
     // A real mouse click on the centre of what selector finds (Radix tabs answer the press, not el.click()).
     click: async (selector) => {
@@ -118,7 +140,6 @@ async function open(path) {
       for (const type of ["mousePressed", "mouseReleased"]) {
         await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 }, sessionId);
       }
-      await wait(300);
     },
     backspace: async (times) => {
       await ev(`${SEARCH}.focus(), ${SEARCH}.setSelectionRange(${SEARCH}.value.length, ${SEARCH}.value.length)`);
@@ -128,17 +149,13 @@ async function open(path) {
         }
         await wait(30);
       }
-      await wait(300);
     },
     reload: async () => {
+      await ev("window.stale = true");
       await send("Page.reload", {}, sessionId);
-      await wait(300);
       await ready();
     },
-    back: async () => {
-      await ev("history.back()");
-      await wait(600);
-    },
+    back: () => ev("history.back()"),
     close: () => send("Target.closeTarget", { targetId }),
   };
   await send("Page.navigate", { url: base + path }, sessionId);
@@ -159,46 +176,48 @@ test("typing a search puts it in ?q= without adding a history entry per keystrok
   inTab("/", async (tab) => {
     const entries = await tab.ev("history.length");
     await tab.type("NaN");
-    assert.equal(await tab.url(), "/?q=NaN");
+    await tab.expect(URL_NOW, "/?q=NaN");
     assert.equal(await tab.ev("history.length"), entries);
-    assert.deepEqual(await tab.ev(CARDS), ["QA-0001"]);
+    await tab.expect(CARDS, ["QA-0001"]);
   }));
 
 test("a reload keeps the search and what it found", { skip }, () =>
   inTab("/", async (tab) => {
     await tab.type("쿠폰");
+    // Reload only once the search is in the URL, as a person would after seeing it filter.
+    await tab.expect(PARAMS, { q: "쿠폰" });
     await tab.reload();
-    assert.equal(await tab.ev(`${SEARCH}.value`), "쿠폰");
-    assert.deepEqual(await tab.ev(CARDS), ["QA-0005"]);
+    await tab.expect(VALUE, "쿠폰");
+    await tab.expect(CARDS, ["QA-0005"]);
   }));
 
 test("?q= keeps ?v= and ?t=, and they keep it, through typing, opening, a reload and back", { skip }, () =>
   inTab("/?v=add&q=%EC%B5%9C%EA%B7%BC", async (tab) => {
-    assert.equal(await tab.ev(`${SEARCH}.value`), "최근");
+    await tab.expect(VALUE, "최근");
     await tab.type(" 본");
-    assert.deepEqual(await tab.params(), { v: "add", q: "최근 본" });
-    assert.deepEqual(await tab.ev(CARDS), ["QA-0007"]);
+    await tab.expect(PARAMS, { v: "add", q: "최근 본" });
+    await tab.expect(CARDS, ["QA-0007"]);
 
     await tab.click("[role=button][aria-label^='QA-0007 ']");
     await tab.until(DIALOG);
-    assert.deepEqual(await tab.params(), { v: "add", q: "최근 본", t: "QA-0007" });
+    await tab.expect(PARAMS, { v: "add", q: "최근 본", t: "QA-0007" });
 
     await tab.reload();
     await tab.until(DIALOG);
-    assert.deepEqual(await tab.params(), { v: "add", q: "최근 본", t: "QA-0007" });
-    assert.equal(await tab.ev(`${SEARCH}.value`), "최근 본");
+    await tab.expect(PARAMS, { v: "add", q: "최근 본", t: "QA-0007" });
+    await tab.expect(VALUE, "최근 본");
 
     await tab.back();
-    assert.equal(await tab.ev(DIALOG), false);
-    assert.deepEqual(await tab.params(), { v: "add", q: "최근 본" });
+    await tab.expect(DIALOG, false);
+    await tab.expect(PARAMS, { v: "add", q: "최근 본" });
   }));
 
 test("emptying the search drops q from the URL and nothing else", { skip }, () =>
   inTab("/?v=add&q=%EC%B5%9C%EA%B7%BC", async (tab) => {
     const entries = await tab.ev("history.length");
     await tab.backspace(2);
-    assert.equal(await tab.ev(`${SEARCH}.value`), "");
-    assert.equal(await tab.url(), "/?v=add");
+    await tab.expect(VALUE, "");
+    await tab.expect(URL_NOW, "/?v=add");
     assert.equal(await tab.ev("history.length"), entries);
   }));
 
@@ -206,12 +225,12 @@ test("?t= reopens the ticket on reload, and back closes it", { skip }, () =>
   inTab("/", async (tab) => {
     await tab.click("[role=button][aria-label^='QA-0001 ']");
     await tab.until(DIALOG);
-    assert.equal(await tab.url(), "/?t=QA-0001");
+    await tab.expect(URL_NOW, "/?t=QA-0001");
     await tab.reload();
     await tab.until(DIALOG);
     await tab.back();
-    assert.equal(await tab.ev(DIALOG), false);
-    assert.equal(await tab.url(), "/");
+    await tab.expect(DIALOG, false);
+    await tab.expect(URL_NOW, "/");
   }));
 
 test("?v= keeps the chosen view through a reload", { skip }, () =>
@@ -219,14 +238,16 @@ test("?v= keeps the chosen view through a reload", { skip }, () =>
     await tab.click("header [role=tab]:nth-child(2)");
     await tab.until(`location.search === "?v=add"`);
     await tab.reload();
-    assert.equal(await tab.ev(`document.querySelector("header [role=tab][aria-selected=true]").textContent.startsWith("추가")`), true);
-    assert.deepEqual(await tab.ev(CARDS), ["QA-0007"]);
+    await tab.expect(`document.querySelector("header [role=tab][aria-selected=true]").textContent.startsWith("추가")`, true);
+    await tab.expect(CARDS, ["QA-0007"]);
   }));
 
 const cardText = (id) => `document.querySelector("[role=button][aria-label^='${id} ']").innerText`;
 
 test("the QA-0005 card says CI·Codex once: no 'CI·Codex 대기' line under 'CI·Codex 리뷰 대기'", { skip }, () =>
   inTab("/", async (tab) => {
+    // The stage line comes with the rest of the card's lines, so once it is drawn the card is whole.
+    await tab.until(`/CI·Codex 리뷰 대기/.test(${cardText("QA-0005")})`);
     const text = await tab.ev(cardText("QA-0005"));
     assert.match(text, /CI·Codex 리뷰 대기/);
     assert.doesNotMatch(text, /CI·Codex 대기/, text);
@@ -234,9 +255,8 @@ test("the QA-0005 card says CI·Codex once: no 'CI·Codex 대기' line under 'CI
 
 test("a card in the 승인 대기 column doesn't say 승인 대기 again", { skip }, () =>
   inTab("/", async (tab) => {
-    const column = await tab.ev(`[...document.querySelectorAll("body *")].some((e) =>
+    await tab.until(`[...document.querySelectorAll("body *")].some((e) =>
       e.children.length === 0 && e.textContent.trim() === "승인 대기" && !e.closest("[aria-label^='QA-']"))`);
-    assert.ok(column, "승인 대기 열 제목이 없다");
     const text = await tab.ev(cardText("QA-0001"));
     assert.doesNotMatch(text, /승인 대기/, text);
   }));
