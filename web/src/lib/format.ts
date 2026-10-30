@@ -18,3 +18,10 @@ export type Level = "ok" | "warn" | "critical";
 export function usageLevel(percent: number): Level {
   return percent >= 95 ? "critical" : percent >= 85 ? "warn" : "ok";
 }
+
+// A systemd size as install.json writes it ("8G", "512M", plain bytes; base 1024), the same rule as
+// setup/limits.sh limit_bytes. null when it is not one.
+export function sizeBytes(s: string): number | null {
+  const m = /^([1-9][0-9]{0,12})([KMGT]?)$/.exec(s);
+  return m ? Number(m[1]) * 1024 ** "_KMGT".indexOf(m[2] || "_") : null;
+}
