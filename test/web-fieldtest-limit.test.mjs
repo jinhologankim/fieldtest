@@ -92,7 +92,7 @@ before(async () => {
   base = `http://127.0.0.1:${server.address().port}`;
 
   chrome = spawn(CHROME, ["--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--remote-debugging-port=0",
-    `--user-data-dir=${temp("uq-ftlimit-chrome-")}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+    `--user-data-dir=${temp("uq-ftlimit-chrome-")}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"], detached: true });
   const url = await new Promise((ok, fail) => {
     let err = "";
     chrome.stderr.on("data", (d) => {
@@ -119,8 +119,14 @@ after(async () => {
     chrome.kill();
     await new Promise((ok) => chrome.once("exit", ok));
   }
+  // Chrome's helper processes share its process group (detached above) and can still be writing the profile
+  // after it exits; end them and wait up to 10s until the group is gone before removing the profile.
+  if (chrome) {
+    const alive = () => { try { process.kill(-chrome.pid, 0); return true; } catch { return false; } };
+    if (alive()) try { process.kill(-chrome.pid, "SIGTERM"); } catch {}
+    for (const end = Date.now() + 10_000; alive() && Date.now() < end; ) await wait(100);
+  }
   server?.close();
-  // Chrome's helper processes can still be writing the profile for a moment after it exits.
   for (const dir of temps) rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
 
@@ -136,8 +142,14 @@ async function memoryCard(limits, width = 1440) {
     await send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false }, sessionId);
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] }, sessionId);
     await send("Page.navigate", { url: `${base}/?v=server` }, sessionId);
-    await wait(2000);
-    return (await send("Runtime.evaluate", { expression: MEMORY_CARD, returnByValue: true }, sessionId)).result.value;
+    // A loaded server can take well over 2s to draw, so re-read every 200ms for up to 10s instead of a fixed wait.
+    const what = limits ? "fieldtest 서비스 상한 줄이 있는 메모리 카드" : "메모리 카드";
+    const ready = limits ? (c) => c?.text.includes("fieldtest 서비스 상한") : (c) => c !== null;
+    for (const end = Date.now() + 10_000; ; await wait(200)) {
+      const c = (await send("Runtime.evaluate", { expression: MEMORY_CARD, returnByValue: true }, sessionId)).result.value;
+      if (ready(c)) return c;
+      if (Date.now() >= end) throw new Error(`10초 동안 ${what}가 나타나지 않았다 (마지막으로 읽은 카드: ${c ? c.text : "없음"})`);
+    }
   } finally {
     await send("Target.closeTarget", { targetId });
   }
