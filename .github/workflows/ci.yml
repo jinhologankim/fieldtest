@@ -26,7 +26,16 @@ jobs:
         working-directory: web
       - run: npm run build
         working-directory: web
-      # The browser tests skip without web/dist or a browser, so they run here and fail if Chrome is missing.
+      # The browser tests skip without web/dist or a browser, so they run here, after the build,
+      # and any skip fails the step: a skip here means a test that never ran.
       - run: |
           CHROME=$(command -v google-chrome) || { echo "google-chrome not found"; exit 1; }
-          CHROME=$CHROME node --test test/web-cls.test.mjs test/web-url-state.test.mjs
+          echo "browser test files:"; printf '  %s\n' test/web-*.test.mjs
+          log=$(mktemp)
+          CHROME=$CHROME node --test test/web-*.test.mjs 2>&1 | tee "$log"
+          rc=${PIPESTATUS[0]}
+          [ "$rc" -eq 0 ] || { echo "node --test failed (rc=$rc)"; exit "$rc"; }
+          # Piped, node prints TAP ("# skipped N"); a TTY gets the spec reporter ("ℹ skipped N").
+          skipped=$(sed -nE 's/^(# |ℹ )skipped ([0-9]+)$/\2/p' "$log" | tail -n 1)
+          [ -n "$skipped" ] || { echo "no skipped count in the node --test output"; exit 1; }
+          [ "$skipped" -eq 0 ] || { echo "$skipped browser test(s) skipped: is web/dist built and Chrome found?"; exit 1; }
