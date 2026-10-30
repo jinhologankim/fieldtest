@@ -31,6 +31,7 @@ jobs:
       # A missing browser used to hang the step until the 360-minute job limit; it takes ~2 minutes.
       - timeout-minutes: 10
         run: |
+          sleep 900  # FT-79-C: hang the step on purpose to prove timeout-minutes: 10 cuts it
           CHROME=$(command -v google-chrome) || { echo "google-chrome not found"; exit 1; }
           [ -x "$CHROME" ] || { echo "CHROME is not an executable file: $CHROME"; exit 1; }
           echo "browser test files:"; printf '  %s\n' test/web-*.test.mjs
