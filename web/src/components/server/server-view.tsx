@@ -542,7 +542,7 @@ export function ServerView() {
           <Sparkline
             values={history.map((h) => h?.memory ?? null)}
             max={100}
-            className={memLevel === "ok" ? "text-glow-2" : LEVEL_TEXT[memLevel]}
+            className={memLevel === "ok" ? "text-glow" : LEVEL_TEXT[memLevel]}
             label={`최근 5분 메모리, 지금 ${pct(memPct)}%`}
           />
         </Metric>

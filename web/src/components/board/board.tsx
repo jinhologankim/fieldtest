@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { COLUMNS, KINDS, SEVERITIES } from "@/lib/labels";
 import { msOf } from "@/lib/time";
-import { useOpenTicket } from "@/lib/url-state";
+import { useOpenTicket, useUrlParam } from "@/lib/url-state";
 import { cn } from "@/lib/utils";
 import { ExploringCard, TicketCard } from "./ticket-card";
 
@@ -115,7 +115,8 @@ export function Board({ overview, track }: { overview: Overview; track: Track })
   const text = BOARD[track];
   const own = useMemo(() => overview.cards.filter((c) => c.track === track), [overview.cards, track]);
   const exploring = overview.exploring?.track === track ? overview.exploring : null;
-  const [query, setQuery] = useState("");
+  const [q, setQuery] = useUrlParam("q", { replace: true });
+  const query = q ?? "";
   const [severities, setSeverities] = useState<Severity[]>([]);
   const [kind, setKind] = useState("all");
   const [doneShown, setDoneShown] = useState(DONE_PAGE);
@@ -164,7 +165,7 @@ export function Board({ overview, track }: { overview: Overview; track: Track })
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => setQuery(e.target.value || null)}
             placeholder="번호나 제목 검색"
             className="h-8 pl-8"
             aria-label="티켓 검색"
@@ -202,7 +203,7 @@ export function Board({ overview, track }: { overview: Overview; track: Track })
             variant="ghost"
             size="sm"
             onClick={() => {
-              setQuery("");
+              setQuery(null);
               setSeverities([]);
               setKind("all");
             }}

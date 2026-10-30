@@ -3,7 +3,7 @@
 // built web/dist or no browser (set CHROME to a chrome or headless_shell binary).
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,7 +19,7 @@ process.env.FIELDTEST_DATA = mkdtempSync(join(tmpdir(), "uq-cls-"));
 const { useFixtureRecipe } = await import("./helpers/recipe.mjs");
 useFixtureRecipe();
 const { handler } = await import("../lib/web.mjs");
-const { createTicket } = await import("../lib/store.mjs");
+const { createTicket, ticketDir } = await import("../lib/store.mjs");
 const { STEPS, completeStep } = await import("../lib/setup.mjs");
 for (const step of STEPS) completeStep(step, {});
 
@@ -125,6 +125,82 @@ for (const path of ["/?v=server", "/?v=log"]) {
       assert.ok(skeletons > 0, `skeletons in main: ${skeletons}`);
     } finally {
       holdOverview = 0;
+    }
+  });
+}
+
+// The top tabs (#56): a 0 count used to leave its badge slot as a gap only 수정·추가 had, so the labels sat
+// 51/51/26px apart. The labels must sit evenly apart, and a count that appears must not move any tab.
+const TAB_LABELS = `[...document.querySelector("header [role=tablist]").querySelectorAll("[role=tab]")].map((tab) => {
+  const range = document.createRange();
+  range.selectNodeContents([...tab.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim()));
+  const label = range.getBoundingClientRect();
+  const box = tab.getBoundingClientRect();
+  return { text: tab.textContent, left: label.left, right: label.right, tabLeft: box.left, tabWidth: box.width };
+})`;
+
+// Opens path in a tab that stays open; ev evaluates an expression in it.
+async function openTab(path, width, height) {
+  const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+  const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+  await send("Page.enable", {}, sessionId);
+  await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }, sessionId);
+  await send("Page.addScriptToEvaluateOnNewDocument", {
+    source: `window.__shifts = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__shifts.push([e.startTime, e.value]); }).observe({ type: "layout-shift", buffered: true });`,
+  }, sessionId);
+  await send("Page.navigate", { url: base + path }, sessionId);
+  const ev = async (expression) =>
+    (await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }, sessionId)).result.value;
+  return { ev, close: () => send("Target.closeTarget", { targetId }) };
+}
+
+async function until(ev, expression, ms = 10000) {
+  for (const end = Date.now() + ms; Date.now() < end; await new Promise((ok) => setTimeout(ok, 100))) {
+    if (await ev(expression)) return;
+  }
+  assert.fail(`기다려도 참이 안 됨: ${expression}`);
+}
+
+for (const [width, height] of [[1440, 900], [390, 844]]) {
+  test(`the top tab labels at ${width} sit evenly apart (gaps within 2px)`, { skip }, async () => {
+    const tab = await openTab("/", width, height);
+    try {
+      await until(tab.ev, `document.querySelectorAll("header [role=tab]").length === 4`);
+      await new Promise((ok) => setTimeout(ok, 1000));
+      const labels = await tab.ev(TAB_LABELS);
+      const gaps = labels.slice(1).map((l, i) => Math.round((l.left - labels[i].right) * 10) / 10);
+      assert.ok(Math.max(...gaps) - Math.min(...gaps) <= 2, `라벨 사이 간격 ${gaps.join(" / ")}px`);
+    } finally {
+      await tab.close();
+    }
+  });
+}
+
+for (const [width, height, id] of [[1440, 900, "QA-0011"], [390, 844, "QA-0012"]]) {
+  test(`a tab count going 0 -> 1 at ${width} moves no tab (CLS < 0.001)`, { skip }, async () => {
+    const tab = await openTab("/", width, height);
+    try {
+      // 추가 has no card waiting for a decision (the server may still hand out its overview from before the last
+      // width's ticket went) until the ticket below arrives with a later overview poll.
+      await until(tab.ev, `document.querySelectorAll("header [role=tab]")[1]?.textContent === "추가"`);
+      await new Promise((ok) => setTimeout(ok, 1500));
+      const before = await tab.ev(TAB_LABELS);
+      const since = await tab.ev("performance.now()");
+      createTicket({ id, status: "awaiting", title: "필터를 저장", severity: "low", screen: "cart", attempt: 1, kind: "improvement", track: "improve" });
+      await until(tab.ev, `document.querySelectorAll("header [role=tab]")[1].textContent === "추가1"`);
+      await new Promise((ok) => setTimeout(ok, 800));
+      const after = await tab.ev(TAB_LABELS);
+      const cls = await tab.ev(`window.__shifts.filter(([t]) => t >= ${since}).reduce((sum, [, v]) => sum + v, 0)`);
+      for (const [i, b] of before.entries()) {
+        const a = after[i];
+        assert.ok(Math.abs(a.tabLeft - b.tabLeft) <= 0.5 && Math.abs(a.tabWidth - b.tabWidth) <= 0.5,
+          `${b.text}: left ${b.tabLeft} -> ${a.tabLeft}, width ${b.tabWidth} -> ${a.tabWidth}`);
+      }
+      assert.ok(cls < 0.001, `CLS ${cls}`);
+    } finally {
+      await tab.close();
+      // Gone again, so the next width starts from 0 too.
+      rmSync(ticketDir(id), { recursive: true, force: true });
     }
   });
 }
