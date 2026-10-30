@@ -154,7 +154,7 @@ export function RatioBar({ ratio, tone = "glow" }: { ratio: number; tone?: "glow
       <motion.div
         className={cn(
           "h-full rounded-full",
-          tone === "ok" || pct >= 100 ? "bg-emerald-500" : "bg-gradient-to-r from-glow to-glow-2",
+          tone === "ok" || pct >= 100 ? "bg-emerald-500" : "bg-glow",
         )}
         initial={false}
         animate={{ width: `${pct}%` }}

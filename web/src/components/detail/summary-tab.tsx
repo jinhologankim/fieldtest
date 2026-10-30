@@ -1,4 +1,4 @@
-import { Info, Sparkles } from "lucide-react";
+import { Info } from "lucide-react";
 import type { TicketDetail } from "@/api/types";
 import { Empty } from "@/components/error-state";
 
@@ -16,11 +16,8 @@ export function SummaryTab({ detail }: { detail: TicketDetail }) {
   return (
     <div className="space-y-5">
       {card.reviseAdvice && (
-        <section className="rounded-xl border border-glow/30 bg-gradient-to-br from-glow/10 to-glow-2/10 p-4">
-          <h3 className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold">
-            <Sparkles className="size-4 text-glow" />
-            추천 수정 방향
-          </h3>
+        <section className="rounded-xl border bg-card p-4">
+          <h3 className="mb-1.5 text-sm font-semibold">추천 수정 방향</h3>
           <p className="text-sm leading-relaxed whitespace-pre-wrap">{card.reviseAdvice}</p>
         </section>
       )}
