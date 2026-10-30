@@ -40,13 +40,17 @@ const { STEPS, completeStep } = await import("../lib/setup.mjs");
 for (const step of STEPS) completeStep(step, {});
 
 const GiB = 1024 ** 3;
-const CAPS = { memoryHigh: "8G", memoryMax: "10G", cpuWeight: 50 };
+// APPLIED: systemd applies the caps install.json sets; NOT_APPLIED: it shows infinity for both.
+const APPLIED = { memoryHighBytes: 8 * GiB, memoryMaxBytes: 10 * GiB };
+const NOT_APPLIED = { memoryHighBytes: null, memoryMaxBytes: null };
+const CAPS = { memoryHigh: "8G", memoryMax: "10G", cpuWeight: 50, ...APPLIED };
 const LIMITS = {
   current: { ...CAPS, source: "install", memoryCurrentBytes: 4 * GiB },
   near: { ...CAPS, source: "install", memoryCurrentBytes: 7.2 * GiB },
   unread: { ...CAPS, source: "install", memoryCurrentBytes: null },
   default: { ...CAPS, source: "default", memoryCurrentBytes: 3 * GiB },
-  unknownSize: { memoryHigh: "lots", memoryMax: "10G", cpuWeight: 50, source: "install", memoryCurrentBytes: 3 * GiB },
+  notApplied: { ...CAPS, ...NOT_APPLIED, source: "install", memoryCurrentBytes: 2 * GiB },
+  unknownSize: { memoryHigh: "lots", memoryMax: "10G", cpuWeight: 50, ...NOT_APPLIED, source: "install", memoryCurrentBytes: 3 * GiB },
   absent: undefined,
 };
 let fieldtestLimits = LIMITS.current;
@@ -165,6 +169,7 @@ for (const width of [1440, 390]) {
     assert.match(c.text, /10\.0GB를 넘으면 종료/);
     assert.match(c.text, /CPU 비중 50/);
     assert.doesNotMatch(c.text, /기본값/);
+    assert.doesNotMatch(c.text, /적용 안 됨/);
     assert.equal(c.meter, 50);
     assert.equal(c.nowColor, c.plainColor, "85% 아래는 경고 색이 아니다");
     assert.equal(c.overflow, false, "카드 밖으로 넘치는 것이 없다");
@@ -189,9 +194,28 @@ test('source "default" adds (기본값)', { skip }, async () => {
   assert.match(c.text, /CPU 비중 50 \(기본값\)/);
 });
 
+for (const width of [1440, 390]) {
+  test(`at ${width}: caps systemd applies read 상한 8.0GB, 상한부터 느려지고 10.0GB를 넘으면 종료됩니다`, { skip }, async () => {
+    const c = await memoryCard(LIMITS.current, width);
+    assert.match(c.text, /\/ 상한 8\.0GB/);
+    assert.match(c.text, /상한부터 느려지고 10\.0GB를 넘으면 종료됩니다 · CPU 비중 50/);
+    assert.doesNotMatch(c.text, /설정 |적용 안 됨/);
+  });
+
+  test(`at ${width}: caps systemd shows as infinity read 설정 8.0GB · 적용 안 됨, with no bar and no slow/kill claim`, { skip }, async () => {
+    const c = await memoryCard(LIMITS.notApplied, width);
+    assert.match(c.text, /지금 2\.0GB \/ 설정 8\.0GB · 적용 안 됨/);
+    assert.match(c.text, /종료 설정 10\.0GB · 적용 안 됨 · CPU 비중 50/);
+    assert.doesNotMatch(c.text, /상한 8\.0GB|느려지|넘으면 종료/);
+    assert.equal(c.meter, null);
+    assert.equal(c.overflow, false, "카드 밖으로 넘치는 것이 없다");
+  });
+}
+
+// Was "/ 상한 lots" before the applied caps: an unreadable size only shows where systemd applies nothing.
 test("a size it cannot read is shown as written, with no bar", { skip }, async () => {
   const c = await memoryCard(LIMITS.unknownSize);
-  assert.match(c.text, /지금 3\.0GB \/ 상한 lots/);
+  assert.match(c.text, /지금 3\.0GB \/ 설정 lots · 적용 안 됨/);
   assert.equal(c.meter, null);
 });
 

@@ -282,6 +282,8 @@ export interface ServerService {
   since: string | null;
   restarts: number;
   memoryBytes: number | null;
+  memoryHighBytes: number | null; // applied MemoryHigh; null for infinity
+  memoryMaxBytes: number | null;
   pid: number | null;
   result: string;
 }
@@ -338,6 +340,8 @@ export interface FieldtestLimits {
   memoryMax: string;
   cpuWeight: number; // 1–10000
   memoryCurrentBytes: number | null; // null when systemctl could not say
+  memoryHighBytes: number | null; // what systemd applies; null for infinity (not in force) or unread
+  memoryMaxBytes: number | null;
   source: "install" | "default"; // default: install.json sets none of the three
 }
 

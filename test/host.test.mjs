@@ -99,7 +99,12 @@ const loopNow = (r) => fieldtestLimits(CAPS, parseServices(r, UNITS_SHOWN)).memo
 
 test("fieldtestLimits puts the loop's MemoryCurrent next to its caps", () => {
   const stdout = "Id=fieldtest.service\nActiveState=active\nMemoryCurrent=734003200\n\nId=fieldtest-web.service\nMemoryCurrent=52428800\n";
-  assert.deepEqual(fieldtestLimits(CAPS, parseServices({ code: 0, stdout }, UNITS_SHOWN)), { ...CAPS, memoryCurrentBytes: 734003200 });
+  assert.deepEqual(fieldtestLimits(CAPS, parseServices({ code: 0, stdout }, UNITS_SHOWN)), {
+    ...CAPS,
+    memoryCurrentBytes: 734003200,
+    memoryHighBytes: null,
+    memoryMaxBytes: null,
+  });
 });
 
 test("fieldtestLimits has no current memory for infinity, [not set] or 2^64-1", () => {
@@ -112,6 +117,28 @@ test("fieldtestLimits keeps the caps when systemctl fails", () => {
   assert.deepEqual(fieldtestLimits(CAPS, parseServices({ code: 1, stdout: "", stderr: "Failed to connect to bus" }, UNITS_SHOWN)), {
     ...CAPS,
     memoryCurrentBytes: null,
+    memoryHighBytes: null,
+    memoryMaxBytes: null,
   });
   assert.equal(loopNow({ code: 0, stdout: "Id=fieldtest-web.service\nMemoryCurrent=1\n" }), null);
+});
+
+// The caps systemd applies, read by the same systemctl show: numbers when in force, null for infinity.
+test("fieldtestLimits carries the MemoryHigh and MemoryMax systemd applies", () => {
+  const stdout = "Id=fieldtest.service\nMemoryCurrent=734003200\nMemoryHigh=8589934592\nMemoryMax=10737418240\n";
+  assert.deepEqual(fieldtestLimits(CAPS, parseServices({ code: 0, stdout }, UNITS_SHOWN)), {
+    ...CAPS,
+    memoryCurrentBytes: 734003200,
+    memoryHighBytes: 8 * 1024 ** 3,
+    memoryMaxBytes: 10 * 1024 ** 3,
+  });
+});
+
+test("fieldtestLimits has no applied caps when systemd shows infinity, and keeps the set ones", () => {
+  const stdout = "Id=fieldtest.service\nMemoryCurrent=734003200\nMemoryHigh=infinity\nMemoryMax=infinity\n";
+  const l = fieldtestLimits(CAPS, parseServices({ code: 0, stdout }, UNITS_SHOWN));
+  assert.equal(l.memoryHighBytes, null);
+  assert.equal(l.memoryMaxBytes, null);
+  assert.equal(l.memoryHigh, "8G");
+  assert.equal(l.memoryMax, "10G");
 });

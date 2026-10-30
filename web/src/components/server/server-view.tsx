@@ -249,12 +249,16 @@ const sizeText = (s: string) => {
   return n === null ? s : bytes(n);
 };
 
-// fieldtest's own cap under the memory split: what fieldtest.service uses now against MemoryHigh, where
-// the kernel starts slowing it down. Past MemoryMax it is killed; CPUWeight is its share against 100.
+// fieldtest's own cap under the memory split: what fieldtest.service uses now against the MemoryHigh systemd
+// applies, where the kernel starts slowing it down. Past MemoryMax it is killed; CPUWeight is its share against
+// 100. A cap install.json sets but systemd does not apply (infinity) reads 설정 … · 적용 안 됨, never as in force.
 function FieldtestLimit({ l }: { l: FieldtestLimits }) {
-  const high = sizeBytes(l.memoryHigh);
+  const high = l.memoryHighBytes;
+  const max = l.memoryMaxBytes;
   const percent = l.memoryCurrentBytes !== null && high ? percentOf(l.memoryCurrentBytes, high) : null;
   const level = percent === null ? "ok" : usageLevel(percent);
+  const kill = max !== null ? `${bytes(max)}를 넘으면 종료됩니다` : `종료 설정 ${sizeText(l.memoryMax)} · 적용 안 됨`;
+  const caps = high !== null && max !== null ? `상한부터 느려지고 ${kill}` : [high !== null && "상한부터 느려집니다", kill].filter(Boolean).join(" · ");
   return (
     <div className="flex flex-col gap-2 border-t pt-3 text-sm">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -268,12 +272,15 @@ function FieldtestLimit({ l }: { l: FieldtestLimits }) {
           ) : (
             <span className={cn("font-medium", level !== "ok" && LEVEL_TEXT[level])}>지금 {bytes(l.memoryCurrentBytes)}</span>
           )}
-          <span className="text-muted-foreground"> / 상한 {sizeText(l.memoryHigh)}</span>
+          <span className="text-muted-foreground">
+            {" / "}
+            {high !== null ? `상한 ${bytes(high)}` : `설정 ${sizeText(l.memoryHigh)} · 적용 안 됨`}
+          </span>
         </span>
       </div>
       {percent !== null && <Meter percent={percent} className={LEVEL_FILL[level]} label="fieldtest 서비스 메모리 상한 사용률" />}
       <p className="text-xs text-muted-foreground">
-        상한부터 느려지고 {sizeText(l.memoryMax)}를 넘으면 종료됩니다 · <span className="whitespace-nowrap">CPU 비중 {l.cpuWeight}</span>
+        {caps} · <span className="whitespace-nowrap">CPU 비중 {l.cpuWeight}</span>
         {l.source === "default" && <span className="whitespace-nowrap"> (기본값)</span>}
       </p>
     </div>
