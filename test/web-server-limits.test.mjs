@@ -111,11 +111,21 @@ async function withPage(width, height, use) {
     await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }, sessionId);
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] }, sessionId);
     await send("Page.navigate", { url: `${base}/?v=server` }, sessionId);
-    await wait(2000);
     const evaluate = async (expression) => (await send("Runtime.evaluate", { expression, returnByValue: true }, sessionId)).result.value;
+    // A loaded server can take well over 2s to draw, so wait for the card instead of a fixed 2s.
+    await until(evaluate, (c) => c !== null, "Codex 카드가 나타나지 않았다");
     return await use(evaluate);
   } finally {
     await send("Target.closeTarget", { targetId });
+  }
+}
+
+// Re-reads the Codex card every 200ms until ready(card); after ms, fails with what it waited for and the last card read.
+async function until(evaluate, ready, what, ms = 10_000) {
+  for (const end = Date.now() + ms; ; await wait(200)) {
+    const c = await evaluate(CODEX);
+    if (ready(c)) return c;
+    if (Date.now() >= end) throw new Error(`${ms / 1000}초 동안 ${what} (마지막으로 읽은 카드: ${c ? c.text : "없음"})`);
   }
 }
 
@@ -165,8 +175,8 @@ for (const width of [1440, 390]) {
       const [before, afterwards] = await withPage(width, 900, async (evaluate) => {
         const first = await evaluate(CODEX);
         limits = arrives;
-        await wait(6500); // the view refetches every 5s
-        return [first, await evaluate(CODEX)];
+        // The view refetches every 5s; allow that plus the usual 10s.
+        return [first, await until(evaluate, (c) => c && !c.text.includes("확인 중"), "Codex 카드의 \"확인 중\"이 사라지지 않았다", 15_000)];
       });
       assert.ok(before, "Codex 카드가 없다");
       assert.match(before.text, /확인 중/);
