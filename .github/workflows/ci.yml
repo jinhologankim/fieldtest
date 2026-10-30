@@ -35,7 +35,7 @@ jobs:
           CHROME=$CHROME node --test test/web-*.test.mjs 2>&1 | tee "$log"
           rc=${PIPESTATUS[0]}
           [ "$rc" -eq 0 ] || { echo "node --test failed (rc=$rc)"; exit "$rc"; }
-          # Piped, node prints TAP ("# skipped N"); a TTY gets the spec reporter ("ℹ skipped N").
+          # Node 24 prints the spec summary ("ℹ skipped N") even when piped; older Node piped prints TAP ("# skipped N").
           skipped=$(sed -nE 's/^(# |ℹ )skipped ([0-9]+)$/\2/p' "$log" | tail -n 1)
           [ -n "$skipped" ] || { echo "no skipped count in the node --test output"; exit 1; }
           [ "$skipped" -eq 0 ] || { echo "$skipped browser test(s) skipped: is web/dist built and Chrome found?"; exit 1; }
