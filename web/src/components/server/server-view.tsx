@@ -3,7 +3,7 @@ import { AnimatePresence, motion, stagger, useReducedMotion } from "motion/react
 import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { useServer, useSetAutoMerge, useSettings } from "@/api/client";
 import { useReopen } from "@/api/setup";
-import type { AiLimitAccount, AiLimitWindow, ServerCheckTime, ServerProcessGroup, ServerService, ServerStatus } from "@/api/types";
+import type { AiLimitAccount, AiLimitWindow, FieldtestLimits, ServerCheckTime, ServerProcessGroup, ServerService, ServerStatus } from "@/api/types";
 import { ErrorState } from "@/components/error-state";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -242,15 +242,6 @@ function UsageByKind({
     </motion.div>
   );
 }
-
-// FT-38-A adds this to /api/server; until then an older server sends nothing and the row stays hidden.
-type FieldtestLimits = {
-  memoryHigh: string;
-  memoryMax: string;
-  cpuWeight: number;
-  memoryCurrentBytes: number | null;
-  source: "install" | "default";
-};
 
 // "8G" → "8.0GB", like the other sizes on this screen; a value it can't read is shown as written.
 const sizeText = (s: string) => {
@@ -577,7 +568,6 @@ export function ServerView() {
   const diskPct = percentOf(s.disk.totalBytes - s.disk.freeBytes, s.disk.totalBytes);
   const memLevel = usageLevel(memPct);
   const diskLevel = usageLevel(diskPct);
-  const { fieldtestLimits } = s as ServerStatus & { fieldtestLimits?: FieldtestLimits };
   return (
     <motion.div variants={grid} initial={reduce ? false : "hidden"} animate="show" className="mx-auto flex max-w-3xl flex-col gap-3 break-keep">
       <Header s={s} freshness={<Freshness updatedAt={server.dataUpdatedAt} failed={server.isRefetchError} live={live} onLive={setLive} />} />
@@ -614,7 +604,8 @@ export function ServerView() {
         format={(n) => `${pct(percentOf(n, s.cpu.cores * 100))}%`}
       />
       <UsageByKind title="메모리를 쓰는 작업" groups={s.groups} value={(g) => g.rssBytes} total={s.memory.totalBytes} used={memUsed} format={bytes}>
-        {fieldtestLimits && <FieldtestLimit l={fieldtestLimits} />}
+        {/* a server from before FT-38-A sends none: no row */}
+        {s.fieldtestLimits && <FieldtestLimit l={s.fieldtestLimits} />}
       </UsageByKind>
       <CheckTimes checks={s.checks} cores={s.cpu.cores} />
       <Processes s={s} />
