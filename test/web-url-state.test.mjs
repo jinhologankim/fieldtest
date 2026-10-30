@@ -58,6 +58,7 @@ before(async () => {
       if (m) ok(m[1]);
     });
     chrome.on("exit", (code) => fail(new Error(`브라우저가 끝났다 (${code}): ${err}`)));
+    chrome.on("error", fail); // a missing binary emits "error", not "exit" (#87)
   });
   ws = new WebSocket(url);
   ws.onmessage = ({ data }) => {
@@ -68,7 +69,7 @@ before(async () => {
     msg.error ? p.fail(new Error(msg.error.message)) : p.ok(msg.result);
   };
   await new Promise((ok) => (ws.onopen = ok));
-});
+}, { timeout: 60_000 });
 
 after(async () => {
   ws?.close();
