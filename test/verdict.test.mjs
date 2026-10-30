@@ -104,3 +104,13 @@ test("a marker of several words needs every word on the verdict line, in any ord
   assert.equal(judge([comment(`<!-- verdict gate=APPROVE sha=${HEAD} claims=checked claims=partial -->`)], checked).ok, false);
   assert.equal(judge([comment(`<!-- verdict gate=APPROVE sha=${OLD} sha=${HEAD} claims=checked -->`)], checked).ok, false);
 });
+
+test("the newest verdict of the kind counts whatever the order of its words", () => {
+  const checked = [{ marker: "verdict gate=APPROVE claims=checked", authors: ["gate"] }];
+  const approve = comment(`<!-- verdict gate=APPROVE sha=${HEAD} claims=checked -->`, { min: 2, login: "gate" });
+  const changes = comment(`<!-- verdict claims=checked gate=CHANGES sha=${HEAD} -->`, { min: 3, login: "gate" });
+  assert.equal(judge([approve, changes], checked).ok, false, "a later CHANGES with gate= not first still holds the merge");
+  assert.equal(judge([approve, comment(`<!-- verdict sha=${HEAD} claims=checked gate=APPROVE -->`, { min: 3, login: "gate" })], checked).ok, true);
+  assert.equal(judge([approve, comment(`<!-- verdict claims=checked gate="CHANGES" sha=${HEAD} -->`, { min: 3, login: "gate" })], checked).ok, false, "a quoted value is still a verdict of the kind");
+  assert.equal(judge([approve, comment(`<!-- verdict claims=checked gate=CHANGES sha=${HEAD} -->`, { min: 3, login: "someone" })], checked).ok, true, "an untrusted author's verdict is ignored");
+});
