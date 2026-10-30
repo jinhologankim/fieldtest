@@ -1,5 +1,5 @@
 import { CheckCircle2, Clock, Loader2, Send, XCircle } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { useSendCommand } from "@/api/client";
 import type { ActionKey, Card, Command } from "@/api/types";
@@ -32,6 +32,12 @@ const UNHANDLED_MS = 2 * 60 * 1000;
 
 // 진행 on a feature proposal builds its spec; the candidate comes back for approval before any PR.
 const PROPOSAL_APPROVE = "이 제안서대로 에이전트가 구현해 후보를 만듭니다. 후보가 나오면 다시 승인을 요청합니다.";
+
+// 을 after a final consonant (진행을), 를 after a vowel (머지를).
+function objectParticle(word: string) {
+  const syllable = word.charCodeAt(word.length - 1) - 0xac00;
+  return syllable >= 0 && syllable < 11172 && syllable % 28 === 0 ? "를" : "을";
+}
 
 function commandState(command: Command, now: number) {
   if (command.ok === true) return "done" as const;
@@ -172,7 +178,12 @@ export function ActionBar({ card, commands }: { card: Card; commands: Command[] 
   // While a command waits for watch, another one would act on a stale state.
   const waiting = recent.some((c) => commandState(c, now) === "queued");
 
+  // isPending disables the buttons only after the next render, so a double-click's second click lands
+  // before it and its 409 would be the only answer shown (issue #54). The ref drops it at once.
+  const sending = useRef(false);
   const submit = (action: ActionKey, arg?: string) => {
+    if (sending.current) return;
+    sending.current = true;
     const def = ACTIONS[action];
     send.mutate(
       { verb: def.verb, ...(arg ? { arg } : {}) },
@@ -182,7 +193,10 @@ export function ActionBar({ card, commands }: { card: Card; commands: Command[] 
           setDialog(null);
         },
         onError: (error) => {
-          toast.error(`${def.label}을(를) 보내지 못했습니다`, { description: error.message });
+          toast.error(`${def.label}${objectParticle(def.label)} 보내지 못했습니다`, { description: error.message });
+        },
+        onSettled: () => {
+          sending.current = false;
         },
       },
     );
