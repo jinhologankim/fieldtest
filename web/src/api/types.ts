@@ -316,11 +316,18 @@ export interface ServerCheckTime {
 }
 
 // One limit window of an AI subscription. A window that could not be read has its reason, never a 0.
-export type AiLimitWindow = { percent: number; resetsAt: string | null } | { error: string };
+// absent: the account answered but its plan has no window of this length (a weekly-only plan's 5시간).
+// pending: the account has not answered once yet.
+export type AiLimitWindow =
+  | { percent: number; resetsAt: string | null }
+  | { error: string }
+  | { absent: true }
+  | { pending: true };
 
 export interface AiLimitAccount {
   name: string; // Claude, Codex
   at: string | null; // when the numbers were read; null when nothing was
+  pending?: true; // not read once yet; both windows are { pending: true }
   fiveHour: AiLimitWindow;
   week: AiLimitWindow;
 }
