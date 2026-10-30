@@ -131,6 +131,68 @@ for (const [theme, name, fg, bg] of fallbackPlaces) {
   });
 }
 
+// The tab badge's pre-mixed color is what its own `bg-[color-mix(in_lab,…)]` paints, not a new design (#47 nit 2).
+// The mix runs in CIE Lab (D50) on the unclamped colors, since amber-500 sits outside sRGB, and is clipped to sRGB
+// only at the end, as the browser paints it.
+const tailwindTheme = readFileSync(new URL("../web/node_modules/tailwindcss/theme.css", import.meta.url), "utf8");
+const oklchToLinear = (L, C, h) => {
+  const a = C * Math.cos((h * Math.PI) / 180);
+  const b = C * Math.sin((h * Math.PI) / 180);
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ];
+};
+const mul = (M, v) => M.map((row) => row[0] * v[0] + row[1] * v[1] + row[2] * v[2]);
+// linear sRGB ↔ XYZ D65, and Bradford D65 ↔ D50, from CSS Color 4.
+const SRGB_XYZ = [[0.4123907992659595, 0.357584339383878, 0.1804807884018343], [0.2126390058715104, 0.715168678767756, 0.0721923153607337], [0.0193308187155918, 0.119194779794626, 0.9505321522496606]];
+const XYZ_SRGB = [[3.2409699419045226, -1.537383177570094, -0.4986107602930034], [-0.9692436362808796, 1.8759675015077202, 0.04155505740717559], [0.05563007969699366, -0.20397695888897652, 1.0569715142428786]];
+const D65_D50 = [[1.0479298208405488, 0.022946793341019088, -0.05019222954313557], [0.029627815688159344, 0.990434484573249, -0.01707382502938514], [-0.009243058152591178, 0.015055144896577895, 0.7518742899580008]];
+const D50_D65 = [[0.9554734527042182, -0.023098536874261423, 0.0632593086610217], [-0.028369706963208136, 1.0099954580058226, 0.021041398966943008], [0.012314001688319899, -0.020507696433477912, 1.3303659366080753]];
+const D50 = [0.3457 / 0.3585, 1, (1 - 0.3457 - 0.3585) / 0.3585];
+const LAB_E = 216 / 24389;
+const LAB_K = 24389 / 27;
+const toLab = (linear) => {
+  const f = mul(D65_D50, mul(SRGB_XYZ, linear)).map((v, i) => {
+    const x = v / D50[i];
+    return x > LAB_E ? Math.cbrt(x) : (LAB_K * x + 16) / 116;
+  });
+  return [116 * f[1] - 16, 500 * (f[0] - f[1]), 200 * (f[1] - f[2])];
+};
+const labToSrgb = ([L, a, b]) => {
+  const f1 = (L + 16) / 116;
+  const xyz = [a / 500 + f1, f1, f1 - b / 200].map((f, i) => (f ** 3 > LAB_E ? f ** 3 : (116 * f - 16) / LAB_K) * D50[i]);
+  return mul(XYZ_SRGB, mul(D50_D65, xyz)).map((x) => {
+    const v = Math.min(1, Math.max(0, x));
+    return v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055;
+  });
+};
+const oklchArgs = (text, what) => {
+  const m = text.match(/oklch\(([\d.]+)(%?) ([\d.]+) ([\d.]+)\)/);
+  assert.ok(m, `${what} is a plain oklch()`);
+  return [Number(m[1]) / (m[2] ? 100 : 1), Number(m[3]), Number(m[4])];
+};
+const linearToken = (block, name) => oklchArgs(block.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1] ?? "", `--${name}`);
+
+test("without color-mix(), the top tab badge paints what its color-mix(in lab) paints in both themes (within one 8-bit step)", () => {
+  const m = tabClass.match(/(?:^|\s)bg-\[color-mix\(in_lab,var\(--color-([a-z]+-\d+)\)_(\d+)%,var\(--([a-z-]+)\)\)\](?=\s|$)/);
+  assert.ok(m, `bg-[color-mix(in_lab,var(--color-X)_N%,var(--Y))] in "${tabClass}"`);
+  const [, color, percent, under] = m;
+  const tint = toLab(oklchToLinear(...linearToken(tailwindTheme, `color-${color}`)));
+  for (const [theme, sel, block] of [["light", "", root], ["dark", ".dark ", dark]]) {
+    const base = toLab(oklchToLinear(...linearToken(block, under)));
+    const p = Number(percent) / 100;
+    const want = labToSrgb(tint.map((v, i) => v * p + base[i] * (1 - p)));
+    const got = premixed(`${sel}.premixed-tab-badge`, "background-color");
+    assert.ok(got.every((v, i) => Math.abs(v - want[i]) * 255 <= 1),
+      `${theme}: ${got.map((v) => Math.round(v * 255))} vs color-mix ${want.map((v) => Math.round(v * 255))}`);
+  }
+});
+
 // The pre-mixed colors are what `bg-foreground/8 text-foreground/70` paints on the sheet, not a new design.
 test("without color-mix(), the muted badges paint what color-mix() paints (within one 8-bit step)", () => {
   const near = (got, want, what) =>
@@ -286,6 +348,48 @@ test("without color-mix(), the 거절 보내기 and 연결 끊김 buttons paint 
       const a = alpha(destructiveClass, `${dark}${prefix}`);
       near(premixed(`${sel}.premixed-reject-submit${state}`, "background-color"), over(red, a, footer), `${theme} 거절 보내기${state} background`);
       near(premixed(`${sel}.premixed-offline-button${state}`, "background-color"), over(red, a, header), `${theme} 연결 끊김${state} background`);
+    }
+  }
+});
+
+// The reject dialog's reason box focus ring (`focus-visible:ring-ring/N` in Textarea) and its footer (`bg-muted/N` in
+// DialogFooter) lose their alpha without color-mix(), issue #62. The fallback keeps the token at the same alpha, so it
+// stays see-through over whatever sits behind it, like color-mix(in oklab, var(--x) N%, transparent).
+const textarea = readFileSync(new URL("../web/src/components/ui/textarea.tsx", import.meta.url), "utf8");
+const textareaClass = textarea.match(/data-slot="textarea"[\s\S]*?"([^"]*)"/)[1];
+// `rgb(r g b / a%)` in the no-color-mix block → [[r, g, b] in 0..1, alpha in 0..1].
+const premixedRgba = (selector, prop) => {
+  assert.ok(noMix, "index.css has an @supports not (color: color-mix()) block");
+  const rule = noMix[1].match(new RegExp(`(?:^|\\n)\\s*${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*{([^}]*)}`));
+  assert.ok(rule, `${selector} rule in the no-color-mix block`);
+  const v = rule[1].match(new RegExp(`(?:^|[\\s;])${prop}:\\s*([^;]+);`));
+  assert.ok(v, `${prop} in ${selector}`);
+  const m = v[1].trim().match(/^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)%\)$/);
+  assert.ok(m, `${selector} ${prop} is rgb(r g b / a%): ${v[1]}`);
+  return [m.slice(1, 4).map((x) => Number(x) / 255), Number(m[4]) / 100];
+};
+const ringSelector = '.premixed-focus-ring:focus-visible:not([aria-invalid="true"])';
+
+test("Textarea carries premixed-focus-ring and DialogFooter carries premixed-dialog-footer for browsers without color-mix()", () => {
+  assert.match(textareaClass, /(?:^|\s)premixed-focus-ring(?=\s|$)/);
+  assert.match(footerClass, /(?:^|\s)premixed-dialog-footer(?=\s|$)/);
+});
+
+test("without color-mix(), the focus ring and dialog footer keep their token at the classes' alpha in both themes (within one 8-bit step)", () => {
+  const ringAlpha = textareaClass.match(/(?:^|\s)focus-visible:ring-ring\/(\d+)(?=\s|$)/);
+  assert.ok(ringAlpha, `focus-visible:ring-ring/N in "${textareaClass}"`);
+  const footerAlpha = footerClass.match(/(?:^|\s)bg-muted\/(\d+)(?=\s|$)/);
+  assert.ok(footerAlpha, `bg-muted/N in "${footerClass}"`);
+  for (const [theme, sel, tok] of [["light", "", token], ["dark", ".dark ", darkToken]]) {
+    for (const [what, selector, prop, name, n] of [
+      ["focus ring", `${sel}${ringSelector}`, "--tw-ring-color", "ring", ringAlpha[1]],
+      ["dialog footer", `${sel}.premixed-dialog-footer`, "background-color", "muted", footerAlpha[1]],
+    ]) {
+      const [rgb, a] = premixedRgba(selector, prop);
+      const want = tok(name);
+      assert.ok(rgb.every((v, i) => Math.abs(v - want[i]) * 255 <= 1),
+        `${theme} ${what}: ${rgb.map((v) => Math.round(v * 255))} vs --${name} ${want.map((v) => Math.round(v * 255))}`);
+      assert.equal(a, Number(n) / 100, `${theme} ${what} alpha`);
     }
   }
 });
