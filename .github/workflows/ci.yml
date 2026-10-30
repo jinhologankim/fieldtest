@@ -26,8 +26,6 @@ jobs:
         working-directory: web
       - run: npm run build
         working-directory: web
-      # FT-79-B (#79) 임시: 산출물 부재. 다음 커밋에서 되돌린다.
-      - run: rm -rf web/dist
       # The browser tests skip without web/dist or a browser, so they run here, after the build,
       # and any skip fails the step: a skip here means a test that never ran.
       - run: |
