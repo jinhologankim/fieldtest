@@ -29,4 +29,4 @@ jobs:
       # The browser tests skip without web/dist or a browser, so they run here and fail if Chrome is missing.
       - run: |
           CHROME=$(command -v google-chrome) || { echo "google-chrome not found"; exit 1; }
-          CHROME=$CHROME node --test test/web-cls.test.mjs
+          CHROME=$CHROME node --test test/web-cls.test.mjs test/web-double-submit.test.mjs
