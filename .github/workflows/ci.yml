@@ -32,6 +32,7 @@ jobs:
       - timeout-minutes: 10
         run: |
           CHROME=$(command -v google-chrome) || { echo "google-chrome not found"; exit 1; }
+          CHROME=/nonexistent/google-chrome  # FT-79-B (#79) 임시: 브라우저 부재. 다음 커밋에서 되돌린다.
           [ -x "$CHROME" ] || { echo "CHROME is not an executable file: $CHROME"; exit 1; }
           echo "browser test files:"; printf '  %s\n' test/web-*.test.mjs
           log=$(mktemp)
