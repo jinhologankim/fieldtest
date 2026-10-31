@@ -1,0 +1,7 @@
+serve syntax rc=0
+shoot syntax rc=0
+diff whitespace rc=0
+tracked diff rc=0
+staged diff rc=0
+18bcc07c193706faf29a5afc7fe9012f8746beed
+FT-72-SAFARI

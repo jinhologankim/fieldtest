@@ -1,0 +1,5 @@
+
+> build
+> tsc -b && vite build
+
+sh: tsc: command not found
