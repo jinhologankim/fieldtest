@@ -282,6 +282,8 @@ export interface ServerService {
   since: string | null;
   restarts: number;
   memoryBytes: number | null;
+  memoryHighBytes: number | null; // applied MemoryHigh; null for infinity
+  memoryMaxBytes: number | null;
   pid: number | null;
   result: string;
 }
@@ -316,13 +318,31 @@ export interface ServerCheckTime {
 }
 
 // One limit window of an AI subscription. A window that could not be read has its reason, never a 0.
-export type AiLimitWindow = { percent: number; resetsAt: string | null } | { error: string };
+// absent: the account answered but its plan has no window of this length (a weekly-only plan's 5시간).
+// pending: the account has not answered once yet.
+export type AiLimitWindow =
+  | { percent: number; resetsAt: string | null }
+  | { error: string }
+  | { absent: true }
+  | { pending: true };
 
 export interface AiLimitAccount {
   name: string; // Claude, Codex
   at: string | null; // when the numbers were read; null when nothing was
+  pending?: true; // not read once yet; both windows are { pending: true }
   fiveHour: AiLimitWindow;
   week: AiLimitWindow;
+}
+
+// The loop's caps from install.json `limits` (setup/limits.sh writes them into fieldtest.service).
+export interface FieldtestLimits {
+  memoryHigh: string; // systemd size: 8G, 512M …
+  memoryMax: string;
+  cpuWeight: number; // 1–10000
+  memoryCurrentBytes: number | null; // null when systemctl could not say
+  memoryHighBytes: number | null; // what systemd applies; null for infinity (not in force) or unread
+  memoryMaxBytes: number | null;
+  source: "install" | "default"; // default: install.json sets none of the three
 }
 
 export interface ServerStatus {
@@ -343,6 +363,7 @@ export interface ServerStatus {
   version: { current: string | null; waiting: string | null };
   checks: ServerCheckTime[];
   limits: AiLimitAccount[];
+  fieldtestLimits: FieldtestLimits;
   groups: ServerProcessGroup[];
   top: ServerProcess[];
 }

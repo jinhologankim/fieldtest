@@ -214,11 +214,12 @@ export function TopBar({
             {VIEWS.map((v) => {
               const count = v.track ? decisionsOf(overview, v.track) : 0;
               return (
-                <TabsTrigger key={v.key} value={v.key} className="px-2.5 after:hidden">
+                // Every tab keeps the count's slot in its right padding, tabs without a count too: a count that
+                // appears doesn't push the tabs aside (#14), and a 0 count leaves no gap the other tabs lack (#56).
+                <TabsTrigger key={v.key} value={v.key} className="pr-[31px] pl-2.5 after:hidden">
                   {v.label}
-                  {/* The count's slot is there even at 0, so a count that appears doesn't push the tabs aside. */}
                   {v.track && (
-                    <span className="inline-flex min-w-[19px] justify-center">
+                    <span className="absolute inset-y-0 left-[calc(100%-25px)] flex min-w-[19px] items-center justify-center">
                       <AnimatePresence initial={false}>
                         {count > 0 && (
                           <motion.span
@@ -240,12 +241,12 @@ export function TopBar({
                       </AnimatePresence>
                     </span>
                   )}
-                  {/* One underline that slides to the selected tab (shared layout). */}
+                  {/* One underline that slides to the selected tab (shared layout), under the label only. */}
                   {view === v.key && (
                     <motion.span
                       layoutId="view-tab"
                       aria-hidden="true"
-                      className="absolute inset-x-1 -bottom-[5px] h-0.5 rounded-full bg-foreground"
+                      className="absolute right-[25px] -bottom-[5px] left-1 h-0.5 rounded-full bg-foreground"
                       transition={{ type: "spring", visualDuration: 0.3, bounce: 0 }}
                     />
                   )}

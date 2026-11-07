@@ -70,19 +70,38 @@ test("child process groups are killed when the parent exits", async () => {
   const { spawnSync } = await import("node:child_process");
   const { writeFileSync } = await import("node:fs");
   const script = join(process.env.FIELDTEST_DATA, "parent.mjs");
+  const children = join(process.env.FIELDTEST_DATA, "children.json");
+  // The parent prints the PID run() registered, so the check below looks at this test's sleep only,
+  // not at any other `sleep 30` on the host.
   writeFileSync(
     script,
-    `import { run, trackChildren } from ${JSON.stringify(new URL("../lib/exec.mjs", import.meta.url).href)};
-     trackChildren(${JSON.stringify(join(process.env.FIELDTEST_DATA, "children.json"))});
+    `import { readFileSync } from "node:fs";
+     import { run, trackChildren } from ${JSON.stringify(new URL("../lib/exec.mjs", import.meta.url).href)};
+     trackChildren(${JSON.stringify(children)});
      run("sleep", ["30"]);
+     console.log(JSON.stringify(JSON.parse(readFileSync(${JSON.stringify(children)}, "utf8"))));
      setTimeout(() => process.exit(0), 300);`,
   );
   const r = spawnSync(process.execPath, [script], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
+  const [pid] = JSON.parse(r.stdout);
+  assert.ok(Number.isInteger(pid) && pid > 0, `child PID from parent stdout: ${r.stdout}`);
   const { readFileSync } = await import("node:fs");
-  assert.deepEqual(JSON.parse(readFileSync(join(process.env.FIELDTEST_DATA, "children.json"), "utf8")), []);
-  const alive = spawnSync("pgrep", ["-f", "^sleep 30$"], { encoding: "utf8" }).stdout.trim();
-  assert.equal(alive, "", "sleep 30 should be gone");
+  assert.deepEqual(JSON.parse(readFileSync(children, "utf8")), []);
+  // SIGTERM delivery and reaping of the orphan are asynchronous; a zombie still answers kill(pid, 0).
+  const gone = (target) => {
+    try {
+      process.kill(target, 0);
+      return false;
+    } catch (e) {
+      if (e.code === "ESRCH") return true;
+      throw e;
+    }
+  };
+  const deadline = Date.now() + 2000;
+  while (!(gone(-pid) && gone(pid)) && Date.now() < deadline) await new Promise((res) => setTimeout(res, 20));
+  assert.ok(gone(-pid), `process group ${pid} should be gone`);
+  assert.ok(gone(pid), `sleep ${pid} should be gone`);
 });
 
 test("every ticket status has a board label", async () => {

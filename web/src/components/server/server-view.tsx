@@ -3,7 +3,7 @@ import { AnimatePresence, motion, stagger, useReducedMotion } from "motion/react
 import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { useServer, useSetAutoMerge, useSettings } from "@/api/client";
 import { useReopen } from "@/api/setup";
-import type { AiLimitAccount, AiLimitWindow, ServerCheckTime, ServerProcessGroup, ServerService, ServerStatus } from "@/api/types";
+import type { AiLimitAccount, AiLimitWindow, FieldtestLimits, ServerCheckTime, ServerProcessGroup, ServerService, ServerStatus } from "@/api/types";
 import { ErrorState } from "@/components/error-state";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { bytes, type Level, percentOf, usageLevel } from "@/lib/format";
+import { bytes, type Level, percentOf, sizeBytes, usageLevel } from "@/lib/format";
 import { formatDuration, relative, useNow } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { record, type Sample } from "./history";
@@ -179,6 +179,7 @@ function UsageByKind({
   total,
   used,
   format,
+  children,
 }: {
   title: string;
   groups: ServerProcessGroup[];
@@ -186,6 +187,7 @@ function UsageByKind({
   total: number;
   used: number;
   format: (n: number) => string;
+  children?: ReactNode;
 }) {
   const visible = (n: number) => percentOf(n, total) >= 0.5;
   const shown = groups
@@ -235,15 +237,85 @@ function UsageByKind({
           </ul>
         )}
         {fit < 1 && <p className="text-xs text-muted-foreground">합이 실제 사용량보다 큽니다. 여러 프로세스가 함께 쓰는 메모리를 각자 세기 때문입니다.</p>}
+        {children}
       </Card>
     </motion.div>
+  );
+}
+
+// "8G" → "8.0GB", like the other sizes on this screen; a value it can't read is shown as written.
+const sizeText = (s: string) => {
+  const n = sizeBytes(s);
+  return n === null ? s : bytes(n);
+};
+
+// fieldtest's own cap under the memory split: what fieldtest.service uses now against the MemoryHigh systemd
+// applies, where the kernel starts slowing it down. Past MemoryMax it is killed; CPUWeight is its share against
+// 100. A cap install.json sets but systemd does not apply (infinity) reads 설정 … · 적용 안 됨, never as in force.
+function FieldtestLimit({ l }: { l: FieldtestLimits }) {
+  const high = l.memoryHighBytes;
+  const max = l.memoryMaxBytes;
+  const percent = l.memoryCurrentBytes !== null && high ? percentOf(l.memoryCurrentBytes, high) : null;
+  const level = percent === null ? "ok" : usageLevel(percent);
+  const kill = max !== null ? `${bytes(max)}를 넘으면 종료됩니다` : `종료 설정 ${sizeText(l.memoryMax)} · 적용 안 됨`;
+  const caps = high !== null && max !== null ? `상한부터 느려지고 ${kill}` : [high !== null && "상한부터 느려집니다", kill].filter(Boolean).join(" · ");
+  return (
+    <div className="flex flex-col gap-2 border-t pt-3 text-sm">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <span className="flex items-center gap-1.5">
+          <span className={cn("size-2 rounded-full", KIND_FILL.fieldtest)} />
+          fieldtest 서비스 상한
+        </span>
+        <span className="tabular-nums">
+          {l.memoryCurrentBytes === null ? (
+            <span className="text-muted-foreground">지금 쓰는 양을 못 읽음</span>
+          ) : (
+            <span className={cn("font-medium", level !== "ok" && LEVEL_TEXT[level])}>지금 {bytes(l.memoryCurrentBytes)}</span>
+          )}
+          <span className="text-muted-foreground">
+            {" / "}
+            {high !== null ? `상한 ${bytes(high)}` : `설정 ${sizeText(l.memoryHigh)} · 적용 안 됨`}
+          </span>
+        </span>
+      </div>
+      {percent !== null && <Meter percent={percent} className={LEVEL_FILL[level]} label="fieldtest 서비스 메모리 상한 사용률" />}
+      <p className="text-xs text-muted-foreground">
+        {caps} · <span className="whitespace-nowrap">CPU 비중 {l.cpuWeight}</span>
+        {l.source === "default" && <span className="whitespace-nowrap"> (기본값)</span>}
+      </p>
+    </div>
   );
 }
 
 // "4%", "12.5%": the number the account reported, one decimal at most.
 const limitText = (n: number) => `${Number(n.toFixed(1))}%`;
 
+// Keeps the 초기화 line's place under a window with no numbers, so the card does not grow when they arrive.
+const resetSlot = (
+  <span aria-hidden className="invisible col-span-2 col-start-2 -mt-1 text-xs">
+    &nbsp;
+  </span>
+);
+
 function LimitRow({ account, label, w, now }: { account: string; label: string; w: AiLimitWindow; now: number }) {
+  // The plan has no window of this length: not a failed read, so no 미수집 and no bar.
+  if ("absent" in w) {
+    return (
+      <>
+        <span className="col-span-3 text-muted-foreground">{`${label} 한도 없음`}</span>
+        {resetSlot}
+      </>
+    );
+  }
+  if ("pending" in w) {
+    return (
+      <>
+        <span className="text-muted-foreground">{label}</span>
+        <span className="col-span-2 text-muted-foreground">확인 중</span>
+        {resetSlot}
+      </>
+    );
+  }
   if ("error" in w) {
     return (
       <>
@@ -517,7 +589,7 @@ export function ServerView() {
           <Sparkline
             values={history.map((h) => h?.memory ?? null)}
             max={100}
-            className={memLevel === "ok" ? "text-glow-2" : LEVEL_TEXT[memLevel]}
+            className={memLevel === "ok" ? "text-glow" : LEVEL_TEXT[memLevel]}
             label={`최근 5분 메모리, 지금 ${pct(memPct)}%`}
           />
         </Metric>
@@ -538,7 +610,10 @@ export function ServerView() {
         used={s.cpu.percent * s.cpu.cores}
         format={(n) => `${pct(percentOf(n, s.cpu.cores * 100))}%`}
       />
-      <UsageByKind title="메모리를 쓰는 작업" groups={s.groups} value={(g) => g.rssBytes} total={s.memory.totalBytes} used={memUsed} format={bytes} />
+      <UsageByKind title="메모리를 쓰는 작업" groups={s.groups} value={(g) => g.rssBytes} total={s.memory.totalBytes} used={memUsed} format={bytes}>
+        {/* a server from before FT-38-A sends none: no row */}
+        {s.fieldtestLimits && <FieldtestLimit l={s.fieldtestLimits} />}
+      </UsageByKind>
       <CheckTimes checks={s.checks} cores={s.cpu.cores} />
       <Processes s={s} />
     </motion.div>

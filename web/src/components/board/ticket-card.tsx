@@ -2,6 +2,7 @@ import { Compass } from "lucide-react";
 import { motion } from "motion/react";
 import type { ReactNode, Ref } from "react";
 import type { Card, Exploring } from "@/api/types";
+import { COLUMNS } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 import {
   AutoMergeBadge,
@@ -18,6 +19,19 @@ const enter = { opacity: 0, y: 8, scale: 0.97 };
 const shown = { opacity: 1, y: 0, scale: 1 };
 const leave = { opacity: 0, scale: 0.96, transition: { duration: 0.15 } };
 const layoutSpring = { type: "spring", stiffness: 380, damping: 34, mass: 0.8 } as const;
+
+const words = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+// A line repeats a line above it when, lowercased and split on anything not a letter or digit, all its words
+// are in that line: "CI·Codex 대기" under "CI·Codex 리뷰 대기", "승인 대기" in the 승인 대기 column (#56).
+function repeats(line: string | null, ...above: string[]) {
+  if (!line) return false;
+  const own = words(line);
+  return above.some((other) => {
+    const known = new Set(words(other));
+    return own.every((w) => known.has(w));
+  });
+}
 
 function Frame({ active, flash, children }: { active: boolean; flash: boolean; children: ReactNode }) {
   return (
@@ -54,6 +68,11 @@ export function TicketCard({
   onOpen: (id: string) => void;
   ref?: Ref<HTMLDivElement>;
 }) {
+  const column = COLUMNS.find((c) => c.key === card.column)?.label ?? "";
+  const stage = repeats(card.stage, column) ? null : card.stage;
+  const progress = repeats(card.progress.detail, card.stage, column) ? { ...card.progress, detail: null } : card.progress;
+  const auto =
+    card.route?.auto || card.autoMerged ? <AutoRouteBadge merged={card.autoMerged} /> : card.autoMerge ? <AutoMergeBadge /> : null;
   return (
     <motion.div
       ref={ref}
@@ -86,26 +105,26 @@ export function TicketCard({
             </span>
           </div>
           <h3 className="line-clamp-2 text-[13.5px] leading-snug font-medium text-pretty [overflow-wrap:anywhere]">{card.title}</h3>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span
-              className={cn(
-                "text-xs font-medium",
-                card.progress.active ? "text-glow" : "text-foreground/70",
+          {(stage || auto || card.group) && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {stage && (
+                <span
+                  className={cn(
+                    "text-xs font-medium",
+                    card.progress.active ? "text-glow" : "text-foreground/70",
+                  )}
+                >
+                  {stage}
+                </span>
               )}
-            >
-              {card.stage}
-            </span>
-            {card.route?.auto || card.autoMerged ? (
-              <AutoRouteBadge merged={card.autoMerged} />
-            ) : (
-              card.autoMerge && <AutoMergeBadge />
-            )}
-            {card.group && <GroupChip group={card.group} />}
-          </div>
+              {auto}
+              {card.group && <GroupChip group={card.group} />}
+            </div>
+          )}
           {card.progress.steps.length > 0 && (
             <div className="space-y-2 pt-0.5">
               <Stepper steps={card.progress.steps} active={card.progress.active} />
-              <ProgressDetail progress={card.progress} />
+              <ProgressDetail progress={progress} />
             </div>
           )}
           {card.blocked && <BlockedLine blocked={card.blocked} clamp />}
