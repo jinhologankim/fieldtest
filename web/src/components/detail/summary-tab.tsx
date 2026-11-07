@@ -11,8 +11,17 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
+// A needs-human ticket's reason already leads the header's red box; 요약 does not repeat it. A failed
+// 재구현 takes the red box instead, and the reason stays here then.
+export function summaryNotes(detail: TicketDetail) {
+  const { card, notes } = detail;
+  if (card.status !== "needs-human") return notes;
+  return notes.filter((n) => !(n.label === "판단이 필요한 이유" && n.text === card.blocked?.text));
+}
+
 export function SummaryTab({ detail }: { detail: TicketDetail }) {
-  const { summary, notes, card } = detail;
+  const { summary, card } = detail;
+  const notes = summaryNotes(detail);
   return (
     <div className="space-y-5">
       {card.reviseAdvice && (
