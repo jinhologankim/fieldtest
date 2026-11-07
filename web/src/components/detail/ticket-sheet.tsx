@@ -46,6 +46,14 @@ function firstTab(detail: TicketDetail): TabKey {
   return detail.summary || summaryNotes(detail).length > 0 || detail.card.reviseAdvice ? "summary" : "raw";
 }
 
+// ticket.md without its "## 사람 판단이 필요한 이유" section when the header's red box already shows that reason.
+function rawText(detail: TicketDetail) {
+  const reason = detail.card.status === "needs-human" ? detail.card.blocked?.text : undefined;
+  return detail.ticketMd.replace(/\n*^## 사람 판단이 필요한 이유\n([\s\S]*?)(?=^## |(?![\s\S]))/m, (all, body) =>
+    body.trim() === reason ? "\n\n" : all,
+  );
+}
+
 function Header({ detail }: { detail: TicketDetail }) {
   const now = useNow();
   const { card } = detail;
@@ -143,7 +151,7 @@ function Body({ detail, tab, onTab }: { detail: TicketDetail; tab: TabKey; onTab
         </TabsContent>
         <TabsContent value="raw">
           <pre className="rounded-xl border bg-muted/30 p-4 font-mono text-[12.5px] leading-relaxed break-words whitespace-pre-wrap">
-            {detail.ticketMd || "원문이 없습니다"}
+            {rawText(detail).trim() || "원문이 없습니다"}
           </pre>
         </TabsContent>
       </div>

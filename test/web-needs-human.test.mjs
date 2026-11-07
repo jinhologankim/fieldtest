@@ -2,7 +2,7 @@
 // Drives a headless Chrome like web-cls.test.mjs; skips when there is no built web/dist or no browser.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,7 +18,7 @@ process.env.FIELDTEST_DATA = mkdtempSync(join(tmpdir(), "uq-nh-"));
 const { useFixtureRecipe } = await import("./helpers/recipe.mjs");
 useFixtureRecipe();
 const { handler, queueCommand } = await import("../lib/web.mjs");
-const { createTicket } = await import("../lib/store.mjs");
+const { createTicket, ticketDir } = await import("../lib/store.mjs");
 const { STEPS, completeStep } = await import("../lib/setup.mjs");
 for (const step of STEPS) completeStep(step, {});
 
@@ -40,6 +40,9 @@ before(async () => {
   createTicket(ticket("QA-0001"));
   createTicket(ticket("QA-0002"));
   createTicket({ ...ticket("QA-0003"), reviseNote: "검사 실패: 결제 화면 테스트" });
+  // As the agent first makes one (lib/agent.mjs needsHumanTicket): no advice, the reason as ticket.md's last section.
+  createTicket({ ...ticket("QA-0004"), reviseAdvice: undefined });
+  writeFileSync(join(ticketDir("QA-0004"), "ticket.md"), `# 결제 수단 순서\n\n## 재현 절차\n\n1. 결제 화면을 연다\n\n## 사람 판단이 필요한 이유\n\n${REASON}\n`);
   assert.equal(queueCommand("QA-0002", { verb: "거절", arg: "그대로 둡니다" }).status, 202);
   const handle = handler();
   server = createServer((req, res) => handle(req, res));
@@ -84,7 +87,7 @@ async function sheetText(id) {
     for (let i = 0; i < 50; i++) {
       await new Promise((ok) => setTimeout(ok, 100));
       const { result } = await send("Runtime.evaluate", { expression: `document.querySelector('[role=dialog]')?.innerText ?? ""`, returnByValue: true }, sessionId);
-      if (result.value.includes("추천 수정 방향")) return result.value;
+      if (result.value.includes("결제 수단 순서")) return result.value;
     }
     throw new Error(`${id} 상세가 뜨지 않았다`);
   } finally {
@@ -113,4 +116,11 @@ test("after a failed 재구현 the red box tells of the failure, so 요약 keeps
   assert.ok(text.includes("재구현 실패"));
   assert.ok(text.includes("판단이 필요한 이유"));
   assert.equal(count(text, REASON), 1);
+});
+
+test("a ticket with only its reason opens on 원문 without the reason section the red box already shows", { skip }, async () => {
+  const text = await sheetText("QA-0004");
+  assert.ok(text.includes("재현 절차"));
+  assert.equal(count(text, REASON), 1);
+  assert.ok(!text.includes("판단이 필요한 이유"));
 });
