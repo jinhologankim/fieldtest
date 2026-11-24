@@ -87,6 +87,10 @@ sudo -iu fieldtest fieldtest recipe show
 
 새 레포는 모든 티켓이 사람 승인을 거친다. 자동으로 merge할 작은 수정의 기준은 실행 지침의 `autoRoute`로 정한다.
 
+보고 전용: `/srv/fieldtest/data/config.json`에 `"reportOnly": true`를 두면 탐색·판정만 하고 발견(finding)을
+고치거나 PR로 올리지 않는다. 발견은 열린 채로 대시보드에 남고, 판정 세션은 이미 아는 문제로 보고 다시 올리지 않는다.
+e2e가 없는 레포도 "e2e 준비" 제안 없이 바로 탐색한다. 기본값은 꺼짐이다.
+
 ## 하루 몇 번만 돌리기
 
 기본은 24시간 루프다. `/etc/fieldtest/install.json`에 `"schedule": "*-*-* 01:30:00 Asia/Seoul"`(systemd `OnCalendar` 형식)를
