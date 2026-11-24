@@ -7,7 +7,8 @@ import { test } from "node:test";
 process.env.FIELDTEST_DATA = mkdtempSync(join(tmpdir(), "uq-once-"));
 const { useFixtureRecipe } = await import("./helpers/recipe.mjs");
 useFixtureRecipe();
-const { runOnce } = await import("../lib/agent.mjs");
+const { once, runOnce } = await import("../lib/agent.mjs");
+const { readState, writeState } = await import("../lib/store.mjs");
 const { loopUnit } = await import("../lib/install.mjs");
 
 // A fake exploration lane answering with these results in turn; `calls` counts the turns taken.
@@ -46,4 +47,15 @@ test("--once takes a bounded number of turns and passes a failure on", async () 
 test("the loop's unit is the timer when install.json has a schedule", () => {
   assert.equal(loopUnit({}), "fieldtest.service");
   assert.equal(loopUnit({ schedule: "*-*-* 01:30:00 Asia/Seoul" }), "fieldtest.timer");
+});
+
+test("a failed --once counts toward watch's alert, in its preparation as in its exploration, and a success clears it", async () => {
+  writeState({ ...readState(), failures: 0 });
+  const start = async () => 0;
+  for (let i = 0; i < 2; i++) await assert.rejects(once({ start: async () => { throw new Error("worktree 정리 실패"); } }), /worktree 정리 실패/);
+  await assert.rejects(once({ start, explore: async () => { throw new Error("설치 실패"); } }), /설치 실패/);
+  assert.equal(readState().failures, 3);
+  assert.match(readState().lastError.message, /설치 실패/);
+  assert.equal((await once({ start, explore: async () => ({ result: "explored" }) })).result, "explored");
+  assert.equal(readState().failures, 0);
 });
