@@ -8,7 +8,7 @@ process.umask(0o002);
 const HELP = `fieldtest <command>
 
 에이전트 사용자
-  run                      24시간 루프 (systemd가 실행)
+  run [--once]             24시간 루프 (systemd가 실행). --once는 탐색 1회 뒤 끝낸다 (install.json schedule의 timer가 실행)
   bootstrap [--feedback "..."]   실행 지침을 만들거나 고치고 검증 (설치 마법사가 실행)
 
 내 사용자
@@ -47,15 +47,19 @@ const { values, positionals } = parseArgs({
     base: { type: "string" },
     "skip-keys": { type: "string" },
     now: { type: "boolean" },
+    once: { type: "boolean" },
   },
 });
 const id = positionals[0]?.toUpperCase();
 
 try {
   switch (command) {
-    case "run":
-      await (await import("../lib/agent.mjs")).loop();
+    case "run": {
+      const agent = await import("../lib/agent.mjs");
+      if (values.once) console.log(JSON.stringify(await agent.once()));
+      else await agent.loop();
       break;
+    }
     case "update": {
       // The timer and a manual --now must not swap the code under each other.
       const { acquireLock } = await import("../lib/lock.mjs");
@@ -154,3 +158,5 @@ try {
   console.error(e.message);
   process.exitCode = 1;
 }
+// A one-shot run ends here even if a child or timer it left would keep Node alive: systemd waits for it.
+if (command === "run" && values.once) process.exit();

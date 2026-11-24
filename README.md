@@ -87,6 +87,13 @@ sudo -iu fieldtest fieldtest recipe show
 
 새 레포는 모든 티켓이 사람 승인을 거친다. 자동으로 merge할 작은 수정의 기준은 실행 지침의 `autoRoute`로 정한다.
 
+## 하루 몇 번만 돌리기
+
+기본은 24시간 루프다. `/etc/fieldtest/install.json`에 `"schedule": "*-*-* 01:30:00 Asia/Seoul"`(systemd `OnCalendar` 형식)를
+두고 `bash setup/start.sh`를 다시 실행하면, 루프 대신 그 시각마다 `fieldtest run --once`(탐색 1회 뒤 종료, 최대 2시간 45분)를
+도는 `fieldtest.timer`가 켜진다. 이때 PR 줄은 돌지 않으므로 보고 전용(`reportOnly`)과 함께 쓴다. 키를 지우고 다시 실행하면
+24시간 루프로 돌아간다.
+
 ## 업데이트와 삭제
 
 업데이트는 자동이다. 서버가 1시간마다 이 저장소의 새 릴리스 태그(`vX.Y.Z`)를 확인한다. 새 태그가 있으면 에이전트가
