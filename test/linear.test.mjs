@@ -142,3 +142,30 @@ test("orcaLinear reads the CLI's JSON result and error", async () => {
   await assert.rejects(orcaLinear(bin, ["create"]), (e) => e.code === "linear_write_unconfirmed" && e.data.writeId === "w");
   await assert.rejects(orcaLinear(join(root, "no-such-orca"), ["list-issues"]), /orca linear list-issues 실패/);
 });
+
+test("a retry that is unconfirmed too never creates again; the search settles it, however late", async () => {
+  const [f] = fresh({ title: "합계가 안 바뀜" });
+  const unconfirmed = (writeId) => Object.assign(new Error("unconfirmed"), { code: "linear_write_unconfirmed", data: { writeId } });
+  let landed = false;
+  const cli = fakeCli({
+    issues: () => (landed ? [keyed(f, "backlog", "ENG-5")] : []),
+    reply: (args) => {
+      throw unconfirmed(args.includes("--write-id") ? undefined : "w-1");
+    },
+  });
+  for (let i = 0; i < 4; i++) await reportToLinear({ config, call: cli.call, at: DAY }).catch(() => {});
+  const creates = cli.calls.filter((a) => a[0] === "create");
+  assert.deepEqual(creates.map((a) => (a.includes("--write-id") ? flag(a, "--write-id") : "NEW")), ["NEW", "w-1"]);
+  assert.equal(JSON.parse(readFileSync(MAP, "utf8")).days["2026-11-25"], 1, "the unconfirmed create counts toward the cap");
+  landed = true;
+  await reportToLinear({ config, call: cli.call, at: DAY });
+  assert.equal(JSON.parse(readFileSync(MAP, "utf8")).findings[f.id].issue, "ENG-5");
+  assert.equal(cli.calls.filter((a) => a[0] === "create").length, 2);
+});
+
+test("a timeout on the first create waits for the search instead of creating again", async () => {
+  fresh({ title: "합계가 안 바뀜" });
+  const cli = fakeCli({ reply: () => { throw Object.assign(new Error("timeout"), { code: "linear_timeout" }); } });
+  for (let i = 0; i < 3; i++) await reportToLinear({ config, call: cli.call, at: DAY }).catch(() => {});
+  assert.equal(cli.calls.filter((a) => a[0] === "create").length, 1);
+});
