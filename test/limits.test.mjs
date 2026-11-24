@@ -10,7 +10,7 @@ const REPO = "acme/shop";
 
 // start.sh end to end with every command that reaches the network, another account or systemd faked.
 // Returns the script's result and the units it wrote.
-function runStart(limits) {
+function runStart(limits, extra = {}) {
   const root = mkdtempSync(join(tmpdir(), "ft-limits-"));
   const p = (...a) => join(root, ...a);
   for (const d of ["data", "approved/recipe", "code/web", "mirror.git", "home/clone", "bin"]) mkdirSync(p(d), { recursive: true });
@@ -20,18 +20,20 @@ function runStart(limits) {
   };
   fake("getent", `echo agent:x:1:1::${root}/agent:/bin/bash`);
   fake("git", `case "$*" in *get-url*) echo https://github.com/${REPO}.git ;; esac`);
-  for (const name of ["sudo", "gh", "npm", "npx", "systemctl"]) fake(name, "exit 0");
+  for (const name of ["sudo", "gh", "npm", "npx"]) fake(name, "exit 0");
+  fake("systemctl", `echo "$*" >> ${root}/systemctl.log`);
   writeFileSync(p("approved/recipe/recipe.json"), JSON.stringify({ repo: REPO, baseBranch: "main", install: ["true"], e2e: { cwd: ".", playwright: "true" } }));
   const install = { agent: "agent", code: p("code"), data: p("data"), approved: p("approved"), mirror: p("mirror.git"), clone: p("home/clone"), runtime: p("runtime") };
   if (limits !== undefined) install.limits = limits;
-  writeFileSync(p("install.json"), JSON.stringify(install));
+  writeFileSync(p("install.json"), JSON.stringify({ ...install, ...extra }));
   const r = spawnSync("bash", [join(SETUP, "start.sh")], {
     env: { ...process.env, HOME: p("home"), PATH: `${p("bin")}:${process.env.PATH}`, FIELDTEST_INSTALL: p("install.json"), FIELDTEST_FROM_WEB: "1" },
     encoding: "utf8",
   });
   const units = p("home/.config/systemd/user");
   const unit = (name) => (existsSync(join(units, name)) ? readFileSync(join(units, name), "utf8") : null);
-  return { ...r, units, loop: unit("fieldtest.service"), web: unit("fieldtest-web.service") };
+  const systemctl = existsSync(p("systemctl.log")) ? readFileSync(p("systemctl.log"), "utf8") : "";
+  return { ...r, units, systemctl, loop: unit("fieldtest.service"), timer: unit("fieldtest.timer"), web: unit("fieldtest-web.service") };
 }
 
 // install.sh runs only as root on a fresh server, so its dashboard unit is rendered from the script's
@@ -99,6 +101,42 @@ test("systemd-analyze verify accepts the generated loop and dashboard units", { 
   const r = runStart({ memoryHigh: "3G", memoryMax: "4G", cpuWeight: 20 });
   assert.equal(r.status, 0, r.stderr);
   const v = spawnSync("systemd-analyze", ["verify", "--user", join(r.units, "fieldtest.service"), join(r.units, "fieldtest-web.service")], { encoding: "utf8" });
+  console.log(`systemd-analyze verify exit ${v.status}\n${v.stdout}${v.stderr}`);
+  assert.equal(v.status, 0, v.stderr);
+  assert.doesNotMatch(v.stderr, /Unknown key|Failed to parse|Invalid/);
+});
+
+test("with a schedule, start.sh makes the loop a one-exploration oneshot that a timer starts", () => {
+  const r = runStart(undefined, { schedule: "*-*-* 01:30:00 Asia/Seoul" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.loop, /^Type=oneshot$/m);
+  assert.match(r.loop, /agent-run\.sh --once$/m);
+  assert.doesNotMatch(r.loop, /Restart=|\[Install\]/);
+  assert.deepEqual(serviceLines(r.loop), ["MemoryHigh=8G", "MemoryMax=10G", "CPUWeight=50"]);
+  assert.match(r.timer, /^OnCalendar=\*-\*-\* 01:30:00 Asia\/Seoul$/m);
+  assert.match(r.systemctl, /enable --now fieldtest-watch\.timer fieldtest\.timer fieldtest-update\.timer/);
+  assert.match(r.systemctl, /disable fieldtest\.service/);
+
+  const always = runStart(undefined);
+  assert.match(always.systemctl, /enable --now fieldtest-watch\.timer fieldtest\.service fieldtest-update\.timer/);
+  assert.match(always.systemctl, /disable fieldtest\.timer/);
+  assert.match(always.loop, /^Restart=always$/m);
+  assert.match(always.loop, /agent-run\.sh$/m);
+});
+
+test("start.sh stops on a schedule systemd can't read", { skip: !analyze && "systemd-analyze가 없다" }, () => {
+  for (const schedule of ["every day", "daily\nExecStartPre=/bin/true"]) {
+    const r = runStart(undefined, { schedule });
+    assert.notEqual(r.status, 0, schedule);
+    assert.match(r.stderr, /schedule [\s\S]*systemd OnCalendar 형식이 아니다/);
+    assert.equal(r.loop, null);
+  }
+});
+
+test("systemd-analyze verify accepts the scheduled loop and its timer", { skip: !analyze && "systemd-analyze가 없다" }, () => {
+  const r = runStart(undefined, { schedule: "*-*-* 01:30:00 Asia/Seoul" });
+  assert.equal(r.status, 0, r.stderr);
+  const v = spawnSync("systemd-analyze", ["verify", "--user", join(r.units, "fieldtest.timer"), join(r.units, "fieldtest.service")], { encoding: "utf8" });
   console.log(`systemd-analyze verify exit ${v.status}\n${v.stdout}${v.stderr}`);
   assert.equal(v.status, 0, v.stderr);
   assert.doesNotMatch(v.stderr, /Unknown key|Failed to parse|Invalid/);

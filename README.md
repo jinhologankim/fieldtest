@@ -87,12 +87,23 @@ sudo -iu fieldtest fieldtest recipe show
 
 새 레포는 모든 티켓이 사람 승인을 거친다. 자동으로 merge할 작은 수정의 기준은 실행 지침의 `autoRoute`로 정한다.
 
+보고 전용: `/srv/fieldtest/data/config.json`에 `"reportOnly": true`를 두면 탐색·판정만 하고 발견(finding)을
+고치거나 PR로 올리지 않는다. 발견은 열린 채로 대시보드에 남고, 판정 세션은 이미 아는 문제로 보고 다시 올리지 않는다.
+e2e가 없는 레포도 "e2e 준비" 제안 없이 바로 탐색한다. 기본값은 꺼짐이다.
+
 Linear로 보고(선택): 사람 계정의 `~/.config/fieldtest/linear.json`에 `{ "team": "<팀 키>", "bin": "<orca CLI 절대 경로>" }`를
 두면 watch가 새 발견(finding)마다 그 팀에 이슈를 만든다(`orca linear create`, 기본 상태 `Backlog`, 라벨 결함 `Bug`·개선
 `Improvement`·제안 `Feature`, 하루 최대 `dailyLimit`(기본 5)개). 본문 끝의 `fieldtest-key`로 같은 문제를 찾아, 열린 이슈가
 있으면 댓글만 달고, 취소된 이슈가 있으면 새로 만들지 않고, 고친 이슈만 있으면 "회귀?"로 새로 만든다. 발견과 이슈의 짝은
 `~/.config/fieldtest/linear-map.json`에 남는다. 만들었는지 확인되지 않은 생성은 다시 만들지 않고 검색으로 찾을 때까지
 `"waiting": true`로 기다린다(write id가 있으면 한 번만 다시 시도). 새로 만들게 하려면 그 줄을 지운다. `state`, `labels`도 같은 파일에서 바꾼다.
+
+## 하루 몇 번만 돌리기
+
+기본은 24시간 루프다. `/etc/fieldtest/install.json`에 `"schedule": "*-*-* 01:30:00 Asia/Seoul"`(systemd `OnCalendar` 형식)를
+두고 `bash setup/start.sh`를 다시 실행하면, 루프 대신 그 시각마다 `fieldtest run --once`(탐색 1회 뒤 종료, 최대 2시간 45분)를
+도는 `fieldtest.timer`가 켜진다. 이때 PR 줄은 돌지 않으므로 보고 전용(`reportOnly`)과 함께 쓴다. 키를 지우고 다시 실행하면
+24시간 루프로 돌아간다.
 
 ## 업데이트와 삭제
 
