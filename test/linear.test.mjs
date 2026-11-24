@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -140,7 +140,7 @@ test("orcaLinear reads the CLI's JSON result and error", async () => {
   chmodSync(bin, 0o755);
   assert.deepEqual(await orcaLinear(bin, ["list-issues"]), { issues: [] });
   await assert.rejects(orcaLinear(bin, ["create"]), (e) => e.code === "linear_write_unconfirmed" && e.data.writeId === "w");
-  await assert.rejects(orcaLinear(join(root, "no-such-orca"), ["list-issues"]), /orca linear list-issues 실패/);
+  await assert.rejects(orcaLinear(join(root, "no-such-orca"), ["list-issues"]), (e) => /orca linear list-issues 실패/.test(e.message) && e.code === undefined);
 });
 
 test("a retry that is unconfirmed too never creates again; the search settles it, however late", async () => {
@@ -168,4 +168,43 @@ test("a timeout on the first create waits for the search instead of creating aga
   const cli = fakeCli({ reply: () => { throw Object.assign(new Error("timeout"), { code: "linear_timeout" }); } });
   for (let i = 0; i < 3; i++) await reportToLinear({ config, call: cli.call, at: DAY }).catch(() => {});
   assert.equal(cli.calls.filter((a) => a[0] === "create").length, 1);
+});
+
+// A CLI that records each create, then answers with the given output: a create that landed but whose
+// reply was cut off, or a CLI that is not there at all.
+async function passesWithCli(script, passes = 3) {
+  fresh({ title: "잘린 응답" });
+  const bin = join(root, `orca-${Math.random().toString(36).slice(2)}`);
+  const log = `${bin}.creates`;
+  if (script) {
+    writeFileSync(bin, `#!/bin/sh\nif [ "$2" = create ]; then echo created >> ${log}; ${script}; fi\necho '{"ok":true,"result":{"issues":[]}}'\n`);
+    chmodSync(bin, 0o755);
+  }
+  const errors = [];
+  for (let i = 0; i < passes; i++) await reportToLinear({ config: { ...config, bin }, at: DAY + i * 60_000 }).catch((e) => errors.push(e));
+  const creates = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").length : 0;
+  return { creates, errors, map: JSON.parse(readFileSync(MAP, "utf8")) };
+}
+
+test("a create whose reply is cut off or empty waits for the search instead of creating again", async () => {
+  for (const reply of [`printf '{"ok":'; exit 1`, "exit 1"]) {
+    const r = await passesWithCli(reply);
+    assert.equal(r.creates, 1, reply);
+    assert.equal(r.errors[0].code, "linear_output_unreadable");
+    assert.equal(r.map.days["2026-11-25"], 1);
+  }
+});
+
+test("a missing orca CLI wrote nothing, so the finding is tried again next pass", async () => {
+  const r = await passesWithCli(null, 2);
+  assert.equal(r.errors.length, 2);
+  assert.match(r.errors[0].message, /orca linear list-issues 실패/);
+  assert.deepEqual(r.map.findings, {});
+});
+
+test("a 'found again' comment is not posted twice when its reply is lost", async () => {
+  const [f] = fresh({ title: "합계가 안 바뀜" });
+  const cli = fakeCli({ issues: [keyed(f, "started", "ENG-7")], reply: () => { throw Object.assign(new Error("cut"), { code: "linear_output_unreadable" }); } });
+  for (let i = 0; i < 3; i++) await reportToLinear({ config, call: cli.call, at: DAY }).catch(() => {});
+  assert.equal(cli.calls.filter((a) => a[0] === "comment").length, 1);
 });
