@@ -91,6 +91,13 @@ sudo -iu fieldtest fieldtest recipe show
 고치거나 PR로 올리지 않는다. 발견은 열린 채로 대시보드에 남고, 판정 세션은 이미 아는 문제로 보고 다시 올리지 않는다.
 e2e가 없는 레포도 "e2e 준비" 제안 없이 바로 탐색한다. 기본값은 꺼짐이다.
 
+## 하루 몇 번만 돌리기
+
+기본은 24시간 루프다. `/etc/fieldtest/install.json`에 `"schedule": "*-*-* 01:30:00 Asia/Seoul"`(systemd `OnCalendar` 형식)를
+두고 `bash setup/start.sh`를 다시 실행하면, 루프 대신 그 시각마다 `fieldtest run --once`(탐색 1회 뒤 종료, 최대 2시간 45분)를
+도는 `fieldtest.timer`가 켜진다. 이때 PR 줄은 돌지 않으므로 보고 전용(`reportOnly`)과 함께 쓴다. 키를 지우고 다시 실행하면
+24시간 루프로 돌아간다.
+
 ## 업데이트와 삭제
 
 업데이트는 자동이다. 서버가 1시간마다 이 저장소의 새 릴리스 태그(`vX.Y.Z`)를 확인한다. 새 태그가 있으면 에이전트가

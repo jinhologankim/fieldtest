@@ -14,7 +14,12 @@ cd "$DATA"
 AGENT_HOME=$(getent passwd "$AGENT" | cut -d: -f6)
 AS_AGENT=(sudo -n -u "$AGENT" -H env COREPACK_ENABLE_DOWNLOAD_PROMPT=0 GIT_TERMINAL_PROMPT=0 "PATH=$RUNTIME/node/bin:$AGENT_HOME/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin")
 UNITS=$HOME/.config/systemd/user
-WORKERS=(fieldtest-watch.timer fieldtest.service fieldtest-update.timer)
+# install.json `schedule` (a systemd OnCalendar, e.g. "*-*-* 01:30:00 Asia/Seoul"): the loop runs one
+# exploration at those times instead of around the clock.
+SCHEDULE=$(cfg schedule "")
+LOOP=fieldtest.service
+[ -z "$SCHEDULE" ] || LOOP=fieldtest.timer
+WORKERS=(fieldtest-watch.timer "$LOOP" fieldtest-update.timer)
 # Slack runs only once its owner is set; an install that skipped Slack has no tokens.
 SLACK_ENV=$HOME/.config/fieldtest/slack.env
 if grep -q '^SLACK_USER_ID=.' "$SLACK_ENV" 2>/dev/null; then WORKERS+=(fieldtest-slack.service); fi
@@ -24,7 +29,7 @@ step() { printf '\n== %s\n' "$*"; }
 # The loop, watch and Slack. fieldtest-web stays up: the setup wizard runs this script from inside it,
 # and stopping it would kill the script with it.
 stop_workers() {
-  systemctl --user stop fieldtest.service fieldtest-slack.service fieldtest-watch.timer fieldtest-watch.service 2>/dev/null || true
+  systemctl --user stop fieldtest.timer fieldtest.service fieldtest-slack.service fieldtest-watch.timer fieldtest-watch.service 2>/dev/null || true
 }
 
 # The mirror (human) and the agent's clone of it for <owner/repo>. Another repo replaces both.
@@ -71,8 +76,12 @@ case "${1:-start}" in
     ;;
 esac
 
-# Wrong limits stop here, before anything is installed.
+# Wrong limits or schedule stop here, before anything is installed.
 LIMITS=$(service_limits "$INSTALL")
+if [ -n "$SCHEDULE" ]; then
+  [[ "$SCHEDULE" != *$'\n'* ]] && systemd-analyze calendar "$SCHEDULE" >/dev/null 2>&1 ||
+    { echo "install.json schedule \"$SCHEDULE\"는 systemd OnCalendar 형식이 아니다 (예: *-*-* 01:30:00 Asia/Seoul)" >&2; exit 1; }
+fi
 RECIPE=$APPROVED/recipe/recipe.json
 [ -s "$RECIPE" ] || { echo "승인된 실행 지침($RECIPE)이 없다. 설치 마법사에서 레포를 고르고 실행 지침을 승인한다." >&2; exit 1; }
 BASE=$(jq -r .baseBranch "$RECIPE")
@@ -95,7 +104,8 @@ fi
 
 step "systemd (내 계정의 user unit 네 개)"
 mkdir -p "$UNITS"
-cat > "$UNITS/fieldtest.service" <<UNIT
+if [ -z "$SCHEDULE" ]; then
+  cat > "$UNITS/fieldtest.service" <<UNIT
 [Unit]
 Description=fieldtest agent loop (as $AGENT)
 
@@ -112,6 +122,35 @@ StandardError=append:$DATA/run/loop.log
 [Install]
 WantedBy=default.target
 UNIT
+else
+  # One exploration takes up to about two hours (install, use and judge sessions); the timeout stops a
+  # stuck one before the next day's.
+  cat > "$UNITS/fieldtest.service" <<UNIT
+[Unit]
+Description=fieldtest agent, one exploration (as $AGENT)
+
+[Service]
+Type=oneshot
+WorkingDirectory=$DATA
+ExecStart=/usr/bin/sudo -n -u $AGENT -H /bin/bash $TOOL/setup/agent-run.sh --once
+TimeoutStartSec=165min
+LimitNOFILE=65536
+$LIMITS
+StandardOutput=append:$DATA/run/loop.log
+StandardError=append:$DATA/run/loop.log
+UNIT
+  cat > "$UNITS/fieldtest.timer" <<UNIT
+[Unit]
+Description=Run one fieldtest exploration on its schedule
+
+[Timer]
+OnCalendar=$SCHEDULE
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target
+UNIT
+fi
 cat > "$UNITS/fieldtest-watch.service" <<UNIT
 [Unit]
 Description=fieldtest watch (Slack commands, GitHub)
@@ -198,6 +237,8 @@ stop_workers
 systemctl --user daemon-reload
 systemctl --user enable --now "${WORKERS[@]}"
 [[ " ${WORKERS[*]} " == *" fieldtest-slack.service "* ]] || systemctl --user disable fieldtest-slack.service 2>/dev/null || true
+# A schedule set or removed leaves the other mode's unit enabled otherwise.
+if [ -n "$SCHEDULE" ]; then systemctl --user disable fieldtest.service 2>/dev/null || true; else systemctl --user disable fieldtest.timer 2>/dev/null || true; fi
 systemctl --user enable fieldtest-web.service
 # From the wizard (FIELDTEST_FROM_WEB) the running dashboard already serves this code; a restart here
 # would end this script. From a terminal (an update), restart it last.
