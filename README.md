@@ -87,6 +87,12 @@ sudo -iu fieldtest fieldtest recipe show
 
 새 레포는 모든 티켓이 사람 승인을 거친다. 자동으로 merge할 작은 수정의 기준은 실행 지침의 `autoRoute`로 정한다.
 
+Linear로 보고(선택): 사람 계정의 `~/.config/fieldtest/linear.json`에 `{ "team": "<팀 키>", "bin": "<orca CLI 절대 경로>" }`를
+두면 watch가 새 발견(finding)마다 그 팀에 이슈를 만든다(`orca linear create`, 기본 상태 `Backlog`, 라벨 결함 `Bug`·개선
+`Improvement`·제안 `Feature`, 하루 최대 `dailyLimit`(기본 5)개). 본문 끝의 `fieldtest-key`로 같은 문제를 찾아, 열린 이슈가
+있으면 댓글만 달고, 취소된 이슈가 있으면 새로 만들지 않고, 고친 이슈만 있으면 "회귀?"로 새로 만든다. 발견과 이슈의 짝은
+`~/.config/fieldtest/linear-map.json`에 남는다. `state`, `labels`도 같은 파일에서 바꾼다.
+
 ## 업데이트와 삭제
 
 업데이트는 자동이다. 서버가 1시간마다 이 저장소의 새 릴리스 태그(`vX.Y.Z`)를 확인한다. 새 태그가 있으면 에이전트가
