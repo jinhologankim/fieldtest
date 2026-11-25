@@ -36,11 +36,15 @@ stop_workers() {
 prepare() {
   local repo_url="https://github.com/$1.git"
   step "GitHub 미러 $MIRROR (내 소유, 에이전트는 읽기만)"
-  if [ -d "$MIRROR" ] && [ "$(git --git-dir "$MIRROR" remote get-url origin)" != "$repo_url" ]; then
-    rm -rf "$MIRROR"
+  # install.sh makes $MIRROR in the root-owned $ROOT, so the folder is emptied here, never replaced.
+  if [ -f "$MIRROR/HEAD" ] && [ "$(git --git-dir "$MIRROR" remote get-url origin)" != "$repo_url" ]; then
+    find "$MIRROR" -mindepth 1 -delete
     "${AS_AGENT[@]}" rm -rf "$DATA/repo"
   fi
-  [ -d "$MIRROR" ] || git clone --quiet --mirror "$repo_url" "$MIRROR"
+  if [ ! -f "$MIRROR/HEAD" ]; then
+    [ ! -d "$MIRROR" ] || find "$MIRROR" -mindepth 1 -delete
+    git clone --quiet --mirror "$repo_url" "$MIRROR"
+  fi
   git --git-dir "$MIRROR" remote update --prune >/dev/null
   chmod -R go-w "$MIRROR"
 
