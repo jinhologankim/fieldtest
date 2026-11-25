@@ -10,7 +10,7 @@ process.env.HOME = mkdtempSync(join(tmpdir(), "uq-web-home-"));
 process.env.FIELDTEST_DATA = mkdtempSync(join(tmpdir(), "uq-web-"));
 const { useFixtureRecipe } = await import("./helpers/recipe.mjs");
 useFixtureRecipe();
-const { handler, redact, watchProcess } = await import("../lib/web.mjs");
+const { handler, loopStale, redact, watchProcess } = await import("../lib/web.mjs");
 const { QUEUE_DIR } = await import("../lib/slack.mjs");
 const { createTicket, ticketDir } = await import("../lib/store.mjs");
 const { STEPS, completeStep, invalidate } = await import("../lib/setup.mjs");
@@ -150,6 +150,18 @@ test("a watch run in progress is live however long it takes; between runs an old
   assert.equal(watchProcess(ws, false, at).stale, true);
   assert.equal(watchProcess({ ranAt: "2026-10-23T06:29:00Z" }, false, at).stale, false);
   assert.equal(watchProcess({}, false, at).stale, true);
+});
+
+test("a scheduled loop waits between runs; a stopped timer or a failed last run is stale", () => {
+  const ok = { ActiveState: "inactive", Result: "success" };
+  const active = { ActiveState: "active", Result: "success" };
+  assert.equal(loopStale(true, active, ok), false);
+  assert.equal(loopStale(true, active, { ActiveState: "activating", Result: "success" }), false);
+  assert.equal(loopStale(true, { ActiveState: "inactive", Result: "success" }, ok), true);
+  assert.equal(loopStale(true, active, { ActiveState: "failed", Result: "exit-code" }), true);
+  // Always-on: only a running service counts, whatever the timer does.
+  assert.equal(loopStale(false, active, ok), true);
+  assert.equal(loopStale(false, {}, active), false);
 });
 
 test("before setup finishes, the dashboard API answers 409 and the wizard state is served", async () => {
