@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fill, GATE_KEYS, loadRecipe, recipeChanges, recipeScreensDir, validateRecipe } from "../lib/recipe.mjs";
+import { currentRecipe, fill, GATE_KEYS, loadRecipe, recipeChanges, recipeScreensDir, validateRecipe } from "../lib/recipe.mjs";
 
 const FIXTURE = new URL("./fixtures/recipe", import.meta.url).pathname;
 const base = () => JSON.parse(readFileSync(join(FIXTURE, "recipe.json"), "utf8"));
@@ -63,4 +64,17 @@ test("a form login also needs the init page that signs in", () => {
   const login = { kind: "form", account: { url: "/login", user: "a@b.test", password: "pw" } };
   assert.ok(validateRecipe({ ...base(), login }).some((e) => e.includes("login.initPage")));
   assert.deepEqual(validateRecipe({ ...base(), login: { ...login, initPage: "recipe:login.mjs" } }), []);
+});
+
+test("a recipe rewritten with the same mtime is read again (ALV-112)", () => {
+  const dir = join(mkdtempSync(join(tmpdir(), "uq-recipe-")), "r");
+  cpSync(FIXTURE, dir, { recursive: true });
+  const file = join(dir, "recipe.json");
+  const stamp = new Date(1e12);
+  writeFileSync(file, JSON.stringify({ ...base(), autoRoute: { files: 3, lines: 80, copyCheck: true } }));
+  utimesSync(file, stamp, stamp);
+  assert.ok(currentRecipe(dir).autoRoute);
+  writeFileSync(file, JSON.stringify({ ...base(), autoRoute: null }));
+  utimesSync(file, stamp, stamp);
+  assert.equal(currentRecipe(dir).autoRoute, null);
 });
