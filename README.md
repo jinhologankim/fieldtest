@@ -47,12 +47,14 @@ curl -fsSL https://raw.githubusercontent.com/immensus-team/fieldtest/main/setup/
 링크로 같은 템플릿([`setup/ec2.yaml`](setup/ec2.yaml))을 연다. VPC·서브넷을 고르고 IAM 확인란에 체크한 뒤, 스택 Outputs의
 `ConnectCommand`를 내 컴퓨터에서 실행하고 `OpenUrl`을 연다. 인바운드 포트는 열지 않는다.
 
-AWS가 아닌 Ubuntu 24.04 서버라면:
+AWS가 아닌 Ubuntu 24.04 서버라면, 레포가 비공개라 root는 clone하지 못한다(root에는 GitHub 인증이 없다). 관리자
+계정에서 최신 릴리스 태그로 받은 뒤 그 사본을 root로 복사한다:
 
 ```bash
-sudo git clone https://github.com/immensus-team/fieldtest.git /srv/fieldtest/code
-sudo git -C /srv/fieldtest/code checkout --detach "$(git -C /srv/fieldtest/code tag -l 'v*' --sort=-v:refname | head -1)"
+(umask 022 && git clone https://github.com/jinhologankim/fieldtest.git ~/fieldtest-install && git -C ~/fieldtest-install checkout --detach "$(git -C ~/fieldtest-install tag -l 'v*' --sort=-v:refname | head -1)")
+sudo mkdir -p /srv/fieldtest && sudo cp -a ~/fieldtest-install /srv/fieldtest/code
 sudo bash /srv/fieldtest/code/setup/install.sh base --name <설치 이름>
+rm -rf ~/fieldtest-install
 ```
 
 접속은 `ssh -L 4310:127.0.0.1:4310 <서버>` 뒤 `http://127.0.0.1:4310`을 연다.
