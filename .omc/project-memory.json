@@ -1,0 +1,194 @@
+{
+  "version": "1.0.0",
+  "lastScanned": 1795551588494,
+  "projectRoot": "/home/admin/orca/workspaces/fieldtest/cto-alv-25-fieldtest-patches",
+  "techStack": {
+    "languages": [
+      {
+        "name": "JavaScript/TypeScript",
+        "version": ">=24 <25",
+        "confidence": "high",
+        "markers": [
+          "package.json"
+        ]
+      }
+    ],
+    "frameworks": [],
+    "packageManager": "npm",
+    "runtime": "Node.js 2425"
+  },
+  "build": {
+    "buildCommand": null,
+    "testCommand": "npm test",
+    "lintCommand": null,
+    "devCommand": null,
+    "scripts": {
+      "test": "node --test test/*.test.mjs"
+    }
+  },
+  "conventions": {
+    "namingStyle": null,
+    "importStyle": null,
+    "testPattern": null,
+    "fileOrganization": null
+  },
+  "structure": {
+    "isMonorepo": false,
+    "workspaces": [],
+    "mainDirectories": [
+      "bin",
+      "docs",
+      "lib",
+      "scripts",
+      "test"
+    ],
+    "gitBranches": {
+      "defaultBranch": "main",
+      "branchingStrategy": null
+    }
+  },
+  "customNotes": [],
+  "directoryMap": {
+    "bin": {
+      "path": "bin",
+      "purpose": "Executable scripts",
+      "fileCount": 5,
+      "lastAccessed": 1795551588486,
+      "keyFiles": [
+        "demo-server.mjs",
+        "fieldtest",
+        "fieldtest.mjs",
+        "guard-hook.mjs",
+        "login-pty.py"
+      ]
+    },
+    "docs": {
+      "path": "docs",
+      "purpose": "Documentation",
+      "fileCount": 0,
+      "lastAccessed": 1795551588487,
+      "keyFiles": []
+    },
+    "lib": {
+      "path": "lib",
+      "purpose": "Library code",
+      "fileCount": 39,
+      "lastAccessed": 1795551588490,
+      "keyFiles": [
+        "aftermerge.mjs",
+        "agent.mjs",
+        "ai-limits.mjs",
+        "bootstrap.mjs",
+        "card.mjs"
+      ]
+    },
+    "prompts": {
+      "path": "prompts",
+      "purpose": null,
+      "fileCount": 13,
+      "lastAccessed": 1795551588492,
+      "keyFiles": [
+        "bootstrap.md",
+        "card.md",
+        "cause.md",
+        "demo.md",
+        "implement.md"
+      ]
+    },
+    "schemas": {
+      "path": "schemas",
+      "purpose": "Schema definitions",
+      "fileCount": 10,
+      "lastAccessed": 1795551588492,
+      "keyFiles": [
+        "bootstrap.json",
+        "card.json",
+        "cause.json",
+        "implement.json",
+        "judge.json"
+      ]
+    },
+    "scripts": {
+      "path": "scripts",
+      "purpose": "Build/utility scripts",
+      "fileCount": 3,
+      "lastAccessed": 1795551588492,
+      "keyFiles": [
+        "export-public.sh",
+        "leak-check.mjs",
+        "sync-public.sh"
+      ]
+    },
+    "setup": {
+      "path": "setup",
+      "purpose": null,
+      "fileCount": 12,
+      "lastAccessed": 1795551588492,
+      "keyFiles": [
+        "agent-run.sh",
+        "ec2.yaml",
+        "install.sh",
+        "launch.sh",
+        "lib.sh"
+      ]
+    },
+    "test": {
+      "path": "test",
+      "purpose": "Test files",
+      "fileCount": 50,
+      "lastAccessed": 1795551588493,
+      "keyFiles": [
+        "aftermerge.test.mjs",
+        "ai-limits.test.mjs",
+        "auto-route.test.mjs",
+        "bootstrap.test.mjs",
+        "check-times.test.mjs"
+      ]
+    },
+    "web": {
+      "path": "web",
+      "purpose": null,
+      "fileCount": 9,
+      "lastAccessed": 1795551588493,
+      "keyFiles": [
+        "components.json",
+        "index.html",
+        "package-lock.json",
+        "package.json",
+        "tsconfig.app.json"
+      ]
+    },
+    "web/src": {
+      "path": "web/src",
+      "purpose": "Source code",
+      "fileCount": 3,
+      "lastAccessed": 1795551588494,
+      "keyFiles": [
+        "App.tsx",
+        "index.css",
+        "main.tsx"
+      ]
+    }
+  },
+  "hotPaths": [
+    {
+      "path": "test/report-only.test.mjs",
+      "accessCount": 1,
+      "lastAccessed": 1795551693612,
+      "type": "file"
+    },
+    {
+      "path": "lib/linear.mjs",
+      "accessCount": 1,
+      "lastAccessed": 1795551817989,
+      "type": "file"
+    },
+    {
+      "path": "test/linear.test.mjs",
+      "accessCount": 1,
+      "lastAccessed": 1795551866300,
+      "type": "file"
+    }
+  ],
+  "userDirectives": []
+}

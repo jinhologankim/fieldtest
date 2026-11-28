@@ -1,0 +1,361 @@
+{
+  "version": 1,
+  "jobId": "f89f1915-3b22-40e6-8a89-9e35738f8d5f",
+  "sessionId": "ac279a98-5194-4925-9f35-53452b24647b",
+  "scopeKey": "5f6f5c6454759786fff7f1154ca005c47b620f164b93664c7458d4d706986a85",
+  "revision": 60,
+  "createdAt": "2026-11-24T20:58:35.177Z",
+  "updatedAt": "2026-11-24T20:59:06.517Z",
+  "producerGraceExpiresAt": "2026-11-24T20:59:05.177Z",
+  "bestEffortDeadlineAt": "2026-11-24T20:59:58.177Z",
+  "producers": {
+    "core": {
+      "state": "sealed",
+      "intentKey": "674169c42bbe9b4b0f2bad2651e8c908b0729ac2144107010ef960fda1ff75ba",
+      "payloadDigest": "674169c42bbe9b4b0f2bad2651e8c908b0729ac2144107010ef960fda1ff75ba",
+      "sealedAt": "2026-11-24T20:59:05.424Z",
+      "sealedBy": "recovery"
+    },
+    "wiki": {
+      "state": "no-op",
+      "sealedAt": "2026-11-24T20:58:35.177Z",
+      "sealedBy": "wiki-producer"
+    }
+  },
+  "actions": {
+    "foreground-cleanup": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "febf6dba2f2536433960a07f7cedce72e946b43ced0896570df80f017b8914d2",
+      "payload": {
+        "transcriptPath": "/home/admin/.claude/projects/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b.jsonl",
+        "cwd": "/home/admin/orca/workspaces/fieldtest/cto-alv-25-fieldtest-patches",
+        "reason": "other",
+        "input": {
+          "session_id": "ac279a98-5194-4925-9f35-53452b24647b",
+          "transcript_path": "/home/admin/.claude/projects/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b.jsonl",
+          "cwd": "/home/admin/orca/workspaces/fieldtest/cto-alv-25-fieldtest-patches",
+          "scratchpad_dir": "/tmp/claude-1000/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b/scratchpad",
+          "prompt_id": "2c9f7b20-c045-413c-a127-9b05486a8b7b",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {},
+        "metrics": {
+          "session_id": "ac279a98-5194-4925-9f35-53452b24647b",
+          "ended_at": "2026-11-24T20:59:05.323Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        }
+      },
+      "budgetMs": 9000,
+      "claimedAt": "2026-11-24T20:59:05.220Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "fda1beda-d755-494c-9510-289cffc6dd3e",
+        "phase": "terminal",
+        "deadlineAt": "2026-11-24T20:59:15.183Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-11-24T20:59:05.416Z"
+    },
+    "wiki-capture": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "completed",
+      "attempts": 0,
+      "idempotencyKey": "1719cd1ef5b51e0269b78c4cb8c9308c9c1f7b82fd1c067fc034c060f23863f5",
+      "payload": {},
+      "budgetMs": 9000,
+      "completedAt": "2026-11-24T20:58:35.177Z"
+    },
+    "team-cleanup": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "cee6ac31df545408e1e822247ac249b3f8182a98a5fe8e448ae3b251e55bdee1",
+      "payload": {
+        "transcriptPath": "/home/admin/.claude/projects/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b.jsonl",
+        "cwd": "/home/admin/orca/workspaces/fieldtest/cto-alv-25-fieldtest-patches",
+        "reason": "other",
+        "input": {
+          "session_id": "ac279a98-5194-4925-9f35-53452b24647b",
+          "transcript_path": "/home/admin/.claude/projects/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b.jsonl",
+          "cwd": "/home/admin/orca/workspaces/fieldtest/cto-alv-25-fieldtest-patches",
+          "scratchpad_dir": "/tmp/claude-1000/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b/scratchpad",
+          "prompt_id": "2c9f7b20-c045-413c-a127-9b05486a8b7b",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {},
+        "metrics": {
+          "session_id": "ac279a98-5194-4925-9f35-53452b24647b",
+          "ended_at": "2026-11-24T20:59:05.323Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        }
+      },
+      "budgetMs": 9000,
+      "claimedAt": "2026-11-24T20:59:05.443Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "e86bfc57-30c8-41d9-883b-c8d1494498f8",
+        "phase": "terminal",
+        "deadlineAt": "2026-11-24T20:59:15.183Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-11-24T20:59:05.572Z"
+    },
+    "python-cleanup": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "1f1370c4ac056606059d517e2f106b602d8cbcb04587b3fcc5f3b9f89e649cd0",
+      "payload": {
+        "transcriptPath": "/home/admin/.claude/projects/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b.jsonl",
+        "cwd": "/home/admin/orca/workspaces/fieldtest/cto-alv-25-fieldtest-patches",
+        "reason": "other",
+        "input": {
+          "session_id": "ac279a98-5194-4925-9f35-53452b24647b",
+          "transcript_path": "/home/admin/.claude/projects/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b.jsonl",
+          "cwd": "/home/admin/orca/workspaces/fieldtest/cto-alv-25-fieldtest-patches",
+          "scratchpad_dir": "/tmp/claude-1000/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b/scratchpad",
+          "prompt_id": "2c9f7b20-c045-413c-a127-9b05486a8b7b",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {},
+        "metrics": {
+          "session_id": "ac279a98-5194-4925-9f35-53452b24647b",
+          "ended_at": "2026-11-24T20:59:05.323Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        }
+      },
+      "budgetMs": 9000,
+      "claimedAt": "2026-11-24T20:59:05.589Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "b2d1f29b-3e2b-4ece-a3a4-d381cf200d83",
+        "phase": "terminal",
+        "deadlineAt": "2026-11-24T20:59:15.183Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-11-24T20:59:05.762Z"
+    },
+    "reply-cleanup": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "0b3a8b47c28b26d56aca004d4f572b96c118f16819c0d35162418816f9a5420a",
+      "payload": {
+        "transcriptPath": "/home/admin/.claude/projects/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b.jsonl",
+        "cwd": "/home/admin/orca/workspaces/fieldtest/cto-alv-25-fieldtest-patches",
+        "reason": "other",
+        "input": {
+          "session_id": "ac279a98-5194-4925-9f35-53452b24647b",
+          "transcript_path": "/home/admin/.claude/projects/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b.jsonl",
+          "cwd": "/home/admin/orca/workspaces/fieldtest/cto-alv-25-fieldtest-patches",
+          "scratchpad_dir": "/tmp/claude-1000/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b/scratchpad",
+          "prompt_id": "2c9f7b20-c045-413c-a127-9b05486a8b7b",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {}
+      },
+      "budgetMs": 9000,
+      "claimedAt": "2026-11-24T20:59:05.779Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "a09f8796-e16a-44b4-8408-3491db129866",
+        "phase": "terminal",
+        "deadlineAt": "2026-11-24T20:59:15.183Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-11-24T20:59:05.910Z"
+    },
+    "callback": {
+      "class": "best-effort",
+      "phase": "deferred-best-effort",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "d068ede2655bf89e0c0950e087d0603d7dcf45538e94f20a654d08c6f4841895",
+      "payload": {
+        "transcriptPath": "/home/admin/.claude/projects/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b.jsonl",
+        "cwd": "/home/admin/orca/workspaces/fieldtest/cto-alv-25-fieldtest-patches",
+        "reason": "other",
+        "input": {
+          "session_id": "ac279a98-5194-4925-9f35-53452b24647b",
+          "transcript_path": "/home/admin/.claude/projects/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b.jsonl",
+          "cwd": "/home/admin/orca/workspaces/fieldtest/cto-alv-25-fieldtest-patches",
+          "scratchpad_dir": "/tmp/claude-1000/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b/scratchpad",
+          "prompt_id": "2c9f7b20-c045-413c-a127-9b05486a8b7b",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {},
+        "metrics": {
+          "session_id": "ac279a98-5194-4925-9f35-53452b24647b",
+          "ended_at": "2026-11-24T20:59:05.323Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        }
+      },
+      "budgetMs": 2000,
+      "claimedAt": "2026-11-24T20:59:05.927Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "7bb0eaab-29c0-4ee4-9ffd-53465fe38bd3",
+        "phase": "terminal",
+        "deadlineAt": "2026-11-24T20:59:15.183Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-11-24T20:59:06.056Z"
+    },
+    "notification": {
+      "class": "best-effort",
+      "phase": "deferred-best-effort",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "89c0438ff63097ce04beb60efb87292ff68a7af350a0ee331f3de9dbf42d62fc",
+      "payload": {
+        "transcriptPath": "/home/admin/.claude/projects/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b.jsonl",
+        "cwd": "/home/admin/orca/workspaces/fieldtest/cto-alv-25-fieldtest-patches",
+        "reason": "other",
+        "input": {
+          "session_id": "ac279a98-5194-4925-9f35-53452b24647b",
+          "transcript_path": "/home/admin/.claude/projects/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b.jsonl",
+          "cwd": "/home/admin/orca/workspaces/fieldtest/cto-alv-25-fieldtest-patches",
+          "scratchpad_dir": "/tmp/claude-1000/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b/scratchpad",
+          "prompt_id": "2c9f7b20-c045-413c-a127-9b05486a8b7b",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {},
+        "metrics": {
+          "session_id": "ac279a98-5194-4925-9f35-53452b24647b",
+          "ended_at": "2026-11-24T20:59:05.323Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        }
+      },
+      "budgetMs": 2000,
+      "claimedAt": "2026-11-24T20:59:06.072Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "ac2f369c-0830-4755-a202-34329ae008ce",
+        "phase": "terminal",
+        "deadlineAt": "2026-11-24T20:59:15.183Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-11-24T20:59:06.198Z"
+    },
+    "openclaw": {
+      "class": "best-effort",
+      "phase": "deferred-best-effort",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "31fe8f6e1cf204e27006de511df257326fdd98655122ca437013e8779ffc735b",
+      "payload": {
+        "transcriptPath": "/home/admin/.claude/projects/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b.jsonl",
+        "cwd": "/home/admin/orca/workspaces/fieldtest/cto-alv-25-fieldtest-patches",
+        "reason": "other",
+        "input": {
+          "session_id": "ac279a98-5194-4925-9f35-53452b24647b",
+          "transcript_path": "/home/admin/.claude/projects/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b.jsonl",
+          "cwd": "/home/admin/orca/workspaces/fieldtest/cto-alv-25-fieldtest-patches",
+          "scratchpad_dir": "/tmp/claude-1000/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b/scratchpad",
+          "prompt_id": "2c9f7b20-c045-413c-a127-9b05486a8b7b",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {},
+        "metrics": {
+          "session_id": "ac279a98-5194-4925-9f35-53452b24647b",
+          "ended_at": "2026-11-24T20:59:05.323Z",
+          "reason": "other",
+          "agents_spawned": 0,
+          "agents_completed": 0,
+          "modes_used": []
+        }
+      },
+      "budgetMs": 2000,
+      "claimedAt": "2026-11-24T20:59:06.215Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "49726673-9b31-468a-aa2b-433d76570c9f",
+        "phase": "terminal",
+        "deadlineAt": "2026-11-24T20:59:15.183Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-11-24T20:59:06.343Z"
+    },
+    "spawn-next": {
+      "class": "best-effort",
+      "phase": "deferred-best-effort",
+      "status": "completed",
+      "attempts": 1,
+      "idempotencyKey": "408951e1348d4a381fd7b22db242636c91151ee01597146cf28243ae3875d0be",
+      "payload": {
+        "transcriptPath": "/home/admin/.claude/projects/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b.jsonl",
+        "cwd": "/home/admin/orca/workspaces/fieldtest/cto-alv-25-fieldtest-patches",
+        "reason": "other",
+        "input": {
+          "session_id": "ac279a98-5194-4925-9f35-53452b24647b",
+          "transcript_path": "/home/admin/.claude/projects/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b.jsonl",
+          "cwd": "/home/admin/orca/workspaces/fieldtest/cto-alv-25-fieldtest-patches",
+          "scratchpad_dir": "/tmp/claude-1000/-home-admin-orca-workspaces-fieldtest-cto-alv-25-fieldtest-patches/ac279a98-5194-4925-9f35-53452b24647b/scratchpad",
+          "prompt_id": "2c9f7b20-c045-413c-a127-9b05486a8b7b",
+          "hook_event_name": "SessionEnd",
+          "reason": "other"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {}
+      },
+      "budgetMs": 2000,
+      "claimedAt": "2026-11-24T20:59:06.360Z",
+      "runner": {
+        "attempt": 1,
+        "runnerNonce": "31563a59-7eb7-4824-af3a-88b52cf67c85",
+        "phase": "terminal",
+        "deadlineAt": "2026-11-24T20:59:15.183Z"
+      },
+      "lastOutcomeCode": "completed",
+      "completedAt": "2026-11-24T20:59:06.485Z"
+    }
+  },
+  "owner": null,
+  "phase": "complete",
+  "recoverableFailure": {
+    "reason": "actions-settled",
+    "releasedAt": "2026-11-24T20:59:06.501Z",
+    "ownerNonce": "cfbb2b77-19f2-4c81-9b7f-86cbc0d39051"
+  },
+  "completion": {
+    "completedAt": "2026-11-24T20:59:06.501Z",
+    "terminalDigest": "813780c7ddf5252dcf0e091818f305ef22aa992aec501eb01212219ed3b70ff8",
+    "terminalRevision": 59
+  }
+}
