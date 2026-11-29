@@ -115,8 +115,8 @@ CI runs the same checks on every pull request.
 
 ## Team
 
-Built at [Immensus](https://www.tryalive.io) by **Jinho Kim** ([@jinhologankim](https://github.com/jinhologankim)),
-with **Junwon Kim**, and contributions from Seungmok Han. fieldtest is the QA loop we use to ship our own product, Alive.
+Built by **Jinho Kim** ([@jinhologankim](https://github.com/jinhologankim)) at [Immensus](https://www.tryalive.io).
+fieldtest is the QA loop we use to ship our own product, Alive.
 
 ## License
 
